@@ -254,7 +254,8 @@
   }
 
   /* ---- actions ---- */
-  const link = () => location.href.split("#")[0] + "#b=" + Game.share(stage, events);
+  // The parameter makes LINE open the link in the phone's own browser.
+  const link = () => location.href.split(/[?#]/)[0] + "?openExternalBrowser=1#b=" + Game.share(stage, events);
   const readEditor = () => { form.s.pick = document.getElementById("pick").value; };
   /* A digit fixed halfway should not cost the record, so keep it whenever it still fits. */
   function saveBoard(s, f) {
@@ -341,6 +342,8 @@
     else if (v === 0 && g.marks.has(x)) { note = { k: "markedNotEmpty", bad: true }; render(); }
     else if (v === 0) push({ t: "empty", i: x, free });
   }
+  // In-app browsers such as LINE move the whole page on a drag even with touch-action: none.
+  for (const k of ["touchstart", "touchmove"]) app.addEventListener(k, e => { if (e.cancelable && e.target.closest("#board")) e.preventDefault(); }, { passive: false });
   app.addEventListener("contextmenu", e => { if (e.target.closest("#board")) e.preventDefault(); });
   app.addEventListener("pointerdown", e => {
     if (form || multi || !e.target.closest("#board")) return;

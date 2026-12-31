@@ -170,6 +170,14 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.locator('[data-a="next"]').click(); const s = await u.saved();
       assert.deepEqual([s.stage.id, s.events, s.det], [2, [], { charges: 0, earned: 0, progress: 90 }]); await u.stage(1); assert.equal((await u.saved()).events.length, 6, "stage 1 is kept, dug out"); await u.p.locator('[data-a="next"]').click(); assert.equal((await u.saved()).det.progress, 90); assert.deepEqual(u.errors, []);
     }),
+    t.test("dragging on the board never moves the page, elsewhere it scrolls; shared links leave LINE", async () => {
+      const u = await open(phone), s = await u.ctx.newCDPSession(u.p); await u.p.evaluate(() => { window.seen = []; for (const k of ["touchstart", "touchmove"]) addEventListener(k, e => seen.push([k, e.defaultPrevented]), { passive: true }); });
+      const swipe = async (x, y) => { await s.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); for (const d of [20, 40]) await s.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + d }] }); await s.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); return u.p.evaluate(() => seen.splice(0)); };
+      const b = await u.box(24), on = await swipe(b.x + 9, b.y + 9); assert.ok(on.some(e => e[0] === "touchmove")); assert.ok(on.every(e => e[1]), JSON.stringify(on));
+      const off = await swipe(200, 20); assert.ok(off.length && off.every(e => !e[1]));
+      await u.p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async v => { window.copied = v; } } }); }); await u.p.locator('[data-a="share"]').tap(); await u.p.waitForFunction(() => window.copied);
+      const url = await u.p.evaluate(() => copied); assert.match(url, /index\.html\?openExternalBrowser=1#b=/); const v = await open({}, url); await v.p.waitForSelector(".note"); assert.match(await v.text(), /已載入/);
+    }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
       const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best"); await u.cell(16).click();
       await u.drag(8, 9); assert.match(await u.text(), /對不上/); assert.equal(await u.p.locator("[data-bomb]").count(), 4);

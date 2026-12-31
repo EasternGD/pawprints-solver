@@ -13,6 +13,7 @@
   --pick: #c3d4ff; --on-pick: #12296b; --block: #6b7a82; --mark: #c0267e;
 }
 * { box-sizing: border-box; }
+html { overscroll-behavior: none; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
 main { max-width: 420px; margin: 0 auto; padding: 16px; }
 button, select, input { font: inherit; color: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 6px 10px; }
