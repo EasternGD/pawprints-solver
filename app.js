@@ -320,9 +320,8 @@
   });
   app.addEventListener("toggle", e => { more = e.target.open; }, true);
 
-  /* ---- board: tap is empty, drag is a treasure, right button or double tap clears that tile ---- */
-  const LONG_PRESS = 500, DOUBLE_TAP = 350;                      // ms. A long press records nothing
-  let last = null;                                               // the latest tap, and the log around it
+  /* ---- board: tap is empty, drag is a treasure, right button clears that tile ---- */
+  const LONG_PRESS = 500;                                        // ms. A longer touch records nothing
   const cellAt = e => {
     const b = document.getElementById("board").getBoundingClientRect(), c = Math.floor((e.clientX - b.left) / b.width * 7), r = Math.floor((e.clientY - b.top) / b.height * 7);
     return r >= 0 && r < 7 && c >= 0 && c < 7 ? r * 7 + c : null;
@@ -374,18 +373,7 @@
     const d = drag, x = cellAt(e);
     cancelDrag();
     if (e.button || x === null || g.cell[x] === 9) return;       // let go off the board: changed their mind
-    if (d.a === undefined) {
-      if (x !== d.x) return;
-      if (e.pointerType === "mouse") { tap(x); return; }
-      if (e.timeStamp - d.t > LONG_PRESS) return;
-      if (last && last.x === x && last.after === events && e.timeStamp - last.t < DOUBLE_TAP) {
-        // The first tap of the pair may have recorded something, so clear the tile as it was before.
-        events = Game.clearTile(stage, last.before, det, x) || last.before;
-        last = null; note = null; update(); return;
-      }
-      const before = events;
-      tap(x); last = { x, t: e.timeStamp, before, after: events };
-    }
+    if (d.a === undefined) { if (x === d.x && (e.pointerType === "mouse" || e.timeStamp - d.t <= LONG_PRESS)) tap(x); }
     else if (Game.fits(g, d.a, d.b)) push({ t: "found", i: d.x, a: d.a, b: d.b, free: mate || g.bombs > 0 });
     else { note = { k: "badShape", bad: true }; render(); }
   });
