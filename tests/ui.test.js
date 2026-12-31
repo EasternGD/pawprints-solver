@@ -41,7 +41,7 @@ test("ui", { skip, concurrency: true }, async t => {
       assert.equal((await u.saved()).events.length, 0);
       assert.deepEqual(u.errors, []);
     }),
-    t.test("touch: drag, tap, long press, no sideways scroll", async () => {
+    t.test("touch: drag, tap, double tap, long press, no sideways scroll", async () => {
       const u = await open(phone), s = await u.ctx.newCDPSession(u.p); await u.stage(5); await u.p.waitForSelector(".c.best");
       const mid = async x => { const b = await u.box(x); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
       const touch = (type, pt) => s.send("Input.dispatchTouchEvent", { type, touchPoints: pt ? [pt] : [] });
@@ -50,8 +50,13 @@ test("ui", { skip, concurrency: true }, async t => {
       assert.equal((await u.saved()).events[0].t, "found");
       await u.cell(12).tap(); assert.equal((await u.saved()).events.length, 2);
       await touch("touchStart", await mid(20)); await u.p.waitForTimeout(700); await touch("touchEnd"); assert.equal((await u.saved()).events.length, 2, "an unrecorded tile does nothing");
-      await touch("touchStart", await mid(12)); await u.p.waitForTimeout(700); await touch("touchEnd"); assert.deepEqual((await u.saved()).events.map(e => e.t), ["found"], "a long press clears that tile");
-      await u.cell(12).tap(); assert.equal((await u.saved()).events.length, 2, "taps work again");
+      const twice = async x => { const m = await mid(x); for (let i = 0; i < 2; i++) { await touch("touchStart", m); await touch("touchEnd"); } }, log = async () => (await u.saved()).events.map(e => [e.t, e.i]);
+      await twice(12); assert.deepEqual(await log(), [["found", 8]], "a recorded tile clears");
+      await twice(13); assert.deepEqual(await log(), [["found", 8]], "an empty tile stays unrecorded");
+      await u.cell(0).tap(); assert.deepEqual(await log(), [["found", 8], ["dig", 0]]); await u.p.waitForTimeout(400); await twice(0); assert.deepEqual(await log(), [["found", 8]], "back to buried");
+      await u.p.waitForTimeout(400); await twice(0); assert.deepEqual(await log(), [], "a buried tile takes its treasure along");
+      await u.p.waitForTimeout(400); await u.cell(12).tap(); await u.cell(13).tap(); assert.deepEqual(await log(), [["empty", 12], ["empty", 13]], "two tiles in a row are two digs");
+      await u.p.waitForTimeout(400); await u.cell(12).tap(); await u.p.waitForTimeout(450); await u.cell(12).tap(); assert.equal((await log()).length, 2, "slow taps are not a double tap");
       await u.p.locator('[data-a="undo"]').tap(); assert.equal((await u.saved()).events.length, 1);
       assert.ok(await u.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(u.errors, []);
@@ -138,11 +143,11 @@ test("ui", { skip, concurrency: true }, async t => {
       await touch("touchStart", a); await touch("touchStart", a, c); await touch("touchEnd", a); await touch("touchEnd");
       await touch("touchStart", a, c); for (const k of [0.3, 0.6, 1]) await touch("touchMove", { x: a.x, y: a.y + (d.y - a.y) * k }, c); await touch("touchEnd");
       await touch("touchStart", b); await touch("touchMove", { x: b.x, y: 3 }); await touch("touchEnd");              // off the board
-      assert.match(await u.text(), /長按\s*點錯了，清掉那格/);
+      assert.match(await u.text(), /連點兩下\s*點錯了，清掉那格/);
       const g0 = await mid(12), g1 = await mid(13); await touch("touchStart", g0); await touch("touchMove", g1); await touch("touchEnd");   // onto a blocked tile
       assert.deepEqual((await u.saved()).events, []);
       await u.cell(17).tap(); assert.equal((await u.saved()).events.length, 1); assert.deepEqual(u.errors, []);
-      assert.equal(await u.p.locator("[data-bomb]").count(), 4); assert.match(await u.text(), /長按/, "the help stays while something else is asked"); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/phone.png" });
+      assert.equal(await u.p.locator("[data-bomb]").count(), 4); assert.match(await u.text(), /連點兩下/, "the help stays while something else is asked"); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/phone.png" });
       assert.match(await (await open()).text(), /右鍵/);
     }),
     t.test("detector: no second use while marking, repeated marks, corrections keep the record", async () => {
