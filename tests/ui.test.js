@@ -138,9 +138,12 @@ test("ui", { skip, concurrency: true }, async t => {
       await touch("touchStart", a); await touch("touchStart", a, c); await touch("touchEnd", a); await touch("touchEnd");
       await touch("touchStart", a, c); for (const k of [0.3, 0.6, 1]) await touch("touchMove", { x: a.x, y: a.y + (d.y - a.y) * k }, c); await touch("touchEnd");
       await touch("touchStart", b); await touch("touchMove", { x: b.x, y: 3 }); await touch("touchEnd");              // off the board
+      assert.match(await u.text(), /長按\s*點錯了，清掉那格/);
       const g0 = await mid(12), g1 = await mid(13); await touch("touchStart", g0); await touch("touchMove", g1); await touch("touchEnd");   // onto a blocked tile
       assert.deepEqual((await u.saved()).events, []);
       await u.cell(17).tap(); assert.equal((await u.saved()).events.length, 1); assert.deepEqual(u.errors, []);
+      assert.equal(await u.p.locator("[data-bomb]").count(), 4); assert.match(await u.text(), /長按/, "the help stays while something else is asked"); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/phone.png" });
+      assert.match(await (await open()).text(), /右鍵/);
     }),
     t.test("detector: no second use while marking, repeated marks, corrections keep the record", async () => {
       const u = await open(), A = a => u.p.locator(`[data-a="${a}"]`), fix = async (c, e, p) => { await A("det").click(); await u.p.fill("#dc", c); await u.p.fill("#de", e); await u.p.fill("#dp", p); await A("saveDet").click(); };

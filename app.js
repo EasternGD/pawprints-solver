@@ -207,7 +207,7 @@
     if (odds && odds.failed) out += `<p class="note bad">${t("tooComplex")}</p>`;
     else if (odds && !odds.total) out += `<p class="note bad">${t("contradiction")}</p>`;
     if (note) out += `<p class="note ${note.bad ? "bad" : ""}" role="status">${t(note.k)}</p>`;
-    return out + (g.won ? "" : waiting() || (out ? "" : `<p class="small" style="margin:8px 0">${t("hint")} ${t(matchMedia("(hover:hover)").matches ? "hintMouse" : "hintTouch")}</p>`));
+    return out + (g.won ? "" : waiting());
   }
   /* What the board is waiting for before the next dig. */
   function waiting() {
@@ -243,6 +243,7 @@
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
       <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><span class="small">${t("spent", { n: g.spent })}</span></div>
       <div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}</div>
+      <ul class="help">${["hintTap", "hintDrag", matchMedia("(pointer:coarse)").matches ? "hintTouch" : "hintMouse"].map(k => { const [a, b] = t(k).split("|"); return `<li><b>${a}</b>${b}</li>`; }).join("")}</ul>
       <div class="grid ${focusOn()}" id="board">${cells()}</div>
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
       <div class="row"><button data-a="mate" class="${mate ? "on" : ""}" aria-pressed="${mate}">${t(mate ? "mateOn" : "mate")}</button><button data-a="share">${t("share")}</button></div>
