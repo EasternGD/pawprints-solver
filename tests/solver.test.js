@@ -32,22 +32,24 @@ test("a contradiction has no layouts", () => {
   assert.equal(S.heat(q(1, empties)).total, 0);
 });
 test("simulated costs match the Python simulation", () => {
-  const run = (id, when, n) => { const query = q(id), h = S.heat(query), e = S.enumerate(query, h.total); let t = 0; for (let i = 0; i < n; i++) t += S.simulate(e, h.h, when, Math.random); return t / n; };
+  const run = (id, when, n) => { const query = q(id), h = S.heat(query), e = S.enumerate(query, h.total); let t = 0; for (let i = 0; i < n; i++) t += S.simulate(e, h.h, when === Infinity ? [] : [when], Math.random); return t / n; };
   for (const [id, when, want] of [[1, Infinity, 6.455], [2, Infinity, 11.15], [2, 0, 10.5], [2, 1, 10.43], [3, Infinity, 16.4], [3, 2, 15.4]]) {
     const got = run(id, when, 4000);
     assert.ok(Math.abs(got - want) < 0.2, `stage ${id} when ${when}: ${got.toFixed(2)} vs ${want}`);
   }
 });
-test("advice on stage 5 is to wait for three finds", () => {
-  const query = q(5), a = S.advisor(query, S.heat(query), true), t0 = performance.now();
-  while (!a.step(100) && performance.now() - t0 < 8000);
-  const v = Game.verdict(a.opts);
-  assert.equal(v.kind, "wait"); assert.equal(v.plan.when, 3);
-  assert.ok(Math.abs(v.save * 20 - 37) < 12, `saves ${(v.save * 20).toFixed(0)}`);
+test("advice on stage 5: one use waits, two are split, and both match the Python simulation", () => {
+  const query = q(5), h = S.heat(query), ask = c => { const a = S.advisor(query, h, c), t0 = performance.now(); while (!a.step(100) && performance.now() - t0 < 8000); return Game.decide(a.opts, c, 20, () => 0); };
+  const one = ask(1), two = ask(2);
+  assert.deepEqual([one.kind, one.plan.plan], ["wait", [3]]); assert.ok(Math.abs(one.save * 20 - 37) < 12, `saves ${(one.save * 20).toFixed(0)}`);
+  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(two.save > one.save + 0.3, `${two.save.toFixed(2)} vs ${one.save.toFixed(2)}`);
+});
+test("plans never use more detectors than allowed", () => {
+  for (const T of [1, 2, 3, 7]) for (const c of [0, 1, 2, 3]) for (const p of S.plans(T, c)) { assert.ok(p.length <= c); assert.ok(p.every((k, i) => k >= 0 && k < T && (!i || k >= p[i - 1])), JSON.stringify([T, c, p])); }
 });
 test("marks on a big board stay quick", () => {
   const query = { cell: new Array(49).fill(0), rem: [[1, 2, 2], [1, 3, 2], [2, 2, 2], [2, 3, 1]], marks: [0, 3, 6, 21, 24, 27, 42, 45, 48].slice(0, 7) }, t0 = performance.now();
-  const h = S.heat(query), a = S.advisor(query, h, true), ms = performance.now() - t0;
+  const h = S.heat(query), a = S.advisor(query, h, 1), ms = performance.now() - t0;
   assert.ok(h.total > 0); assert.ok(ms < 5000, `${ms.toFixed(0)} ms`);
   if (a) assert.equal(S.enumerate(query, h.total).n, h.total);
 });

@@ -1,5 +1,6 @@
 "use strict";
 (() => {
+  const GOALS = [4, 8, 12, 16, 20, 24];
   const KEY = "pawprints.v1", D0 = { charges: 0, earned: 0, progress: 0 }, app = document.getElementById("app");
   const copy = o => JSON.parse(JSON.stringify(o));
   let stage = Game.STAGES[0], events = [], det = { ...D0 };       // det is the detector when the stage began
@@ -7,7 +8,7 @@
   let from;                                                      // the stage det was carried over from. null when the player typed det
   let theme = "dark", lang = /^zh/i.test(navigator.language || "") ? "zh-Hant" : "en";
   let g, odds = null, advice = null;                             // derived state, and the solver's answers for it
-  let mate = false, more = false, note = null, drag = null, form = null;
+  let goal = 12, mate = false, more = false, note = null, drag = null, form = null;
   let held = false, stale = null;                                // a pressed pointer, and what waits to be redrawn
   let noStore = false;                                           // storage is off
 
@@ -18,7 +19,7 @@
   const shape = p => `${p[0]}×${p[1]}`;
 
   /* ---- storage ---- */
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ stage, events, det, from, others, lang, theme })); noStore = false; } catch { noStore = true; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ stage, events, det, from, others, goal, lang, theme })); noStore = false; } catch { noStore = true; } }
   function load() {
     let text = null, d = null;
     try { text = localStorage.getItem(KEY); } catch { /* save() reports it */ }
@@ -27,6 +28,7 @@
     d = d || {};
     if (Object.hasOwn(I18N, d.lang)) lang = d.lang;
     if (d.theme === "light") theme = "light";
+    if (GOALS.includes(d.goal)) goal = d.goal;
     // Keep every part that is still good, and say so when something was not.
     let whole = true;
     const read = r => {
@@ -49,19 +51,19 @@
   const boot = () => {
     const S = createSolver();
     let job = 0;
-    onmessage = ({ data: { id, q, canUse, check } }) => {
+    onmessage = ({ data: { id, q, uses, check } }) => {
       if (check) { const h = S.heat(check); postMessage({ checked: h ? h.total > 0 ? "ok" : "badFit" : "badComplex" }); return; }
       job = id;
       const h = S.heat(q);
       postMessage({ id, odds: h || { failed: true } });
       if (!h) return;
-      const a = S.advisor(q, h, canUse);
-      if (!a) { postMessage({ id, advice: { tooMany: h.total > 1 } }); return; }
+      const a = S.advisor(q, h, uses);
+      if (!a) { postMessage({ id, advice: { rule: h.total > 1 } }); return; }
       const t0 = performance.now();
       (function run() {
         if (job !== id) return;
         const done = a.step(60) || performance.now() - t0 > 6000;
-        if (a.opts.every(o => o.n >= 20)) postMessage({ id, advice: { opts: a.opts.map(({ when, mean }) => ({ when, mean })) } });
+        if (a.opts.every(o => o.n >= 20)) postMessage({ id, advice: { opts: a.opts.map(({ plan, save, mean }) => ({ plan, save, mean })) } });
         if (!done) setTimeout(run, 0);
       })();
     };
@@ -100,7 +102,7 @@
     g = Game.replay(stage, events, det); cancelDrag();
     odds = advice = null;
     save(); render();
-    worker.postMessage({ id: ++job, q: Game.query(g), canUse: g.det.charges > 0 });
+    worker.postMessage({ id: ++job, q: Game.query(g), uses: g.det.charges });
   }
   /* A log that does not replay is never kept. */
   function push(e) {
@@ -160,19 +162,24 @@
       return `<div class="${cls}" data-x="${x}" style="${css}">${text}</div>`;
     }).join("");
   }
+  /* When a plan spends its Detectors, counted from the start of the stage: "now, after treasure 3 ×2". */
+  const moments = p => [...new Set(p)].map(k => (k ? t("after", { k: k + g.found.length }) : t("now")) + (p.filter(x => x === k).length > 1 ? " ×" + p.filter(x => x === k).length : "")).join(lang === "en" ? ", " : "、");
+  /* The best plan for each number of uses. */
   function compare(opts, plan) {
-    const max = Math.max(...opts.map(o => o.mean));
-    return `<details ${more ? "open" : ""}><summary>${t("compare")}</summary>${opts.map(o => `<div class="cmp ${o === plan ? "win" : ""}"><span>${o.when === Infinity ? t("never") : o.when ? t("after", { k: o.when }) : t("now")}</span><i style="width:${o.mean / max * 100}%"></i><span>${t("picks", { n: Math.round(o.mean * stage.pick) })}</span></div>`).join("")}</details>`;
+    const rows = [0, 1, 2, 3].map(n => opts.filter(o => o.plan.length === n).reduce((a, o) => !a || o === plan || (a !== plan && o.save > a.save) ? o : a, null)).filter(Boolean), max = Math.max(...rows.map(o => o.mean));
+    return `<details ${more ? "open" : ""}><summary>${t("compare")}</summary>${rows.map(o => `<div class="cmp ${o === plan ? "win" : ""}"><span>${o.plan.length ? t("uses", { n: o.plan.length, w: moments(o.plan) }) : t("never")}</span><i style="width:${o.mean / max * 100}%"></i><span>${t("picks", { n: Math.round(o.mean * stage.pick) })}</span></div>`).join("")}</details>`;
   }
-  /* The verdict for this stage, turned into "keep" when a later stage gains more. */
+  /* The Detector advice, weighed against later stages up to the player's goal. */
   function plan() {
-    const v = Game.verdict(advice.opts), s = Math.round((v.save || 0) * stage.pick), later = v.kind === "none" ? null : Game.keepFor(stage, g.det.charges, s);
-    return later && v.kind !== "skip" ? { kind: "keep", plan: advice.opts.find(o => o.when === Infinity), s, later } : { ...v, s, later };
+    const carry = Game.carryValue(stage, g, Math.max(goal, stage.id));
+    if (advice.opts) return Game.decide(advice.opts, g.det.charges, stage.pick, carry);
+    return { ...Game.decideByRule(stage, g, events.filter(e => e.t === "use" && !e.free).length, carry), rule: true };
   }
+  const advised = () => advice && (advice.opts || advice.rule);
   /* Which tiles the frame points at, so the board never disagrees with the next step. */
   function focusOn() {
     if (!g.toFind) return "buried";
-    if (!advice || !advice.opts || plan().kind !== "now") return "";
+    if (!advised() || plan().kind !== "now") return "";
     return g.buried ? "buried" : "none";
   }
   function nextCard() {
@@ -185,18 +192,20 @@
     else {
       const best = odds && odds.total ? Math.max(...odds.h.map((v, x) => g.cell[x] === 0 ? v : 0)) : null;
       head = best === null ? "…" : t("digBest", { p: Math.round(best * 100) });
-      if (advice && advice.opts) {
-        const v = plan(), { s, later } = v;
-        if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy", { s })); }
-        else if (v.kind === "now") { head = t("useNow"); lines.push(t("useNowWhy", { s })); use = true; }
-        else if (v.kind === "wait") lines.push(t("wait", { k: v.plan.when, s }));
-        else if (v.kind === "keep") lines.push(t("keep", { s, n: later.id, l: later.save }));
+      if (advised()) {
+        const v = plan(), s = Math.round((v.save || 0) * stage.pick), p = v.plan;
+        if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy")); }
+        else if (v.kind === "now") { head = t("useNow"); use = true; }
+        else if (v.kind === "wait") lines.push(t("wait", { k: v.rule ? v.k : p.plan[0] }));
+        else if (v.kind === "keep") lines.push(v.rule ? t("keepRule") : t("keep", { s, l: Math.round(v.later) }));
         else if (v.kind === "skip") lines.push(t("skip"));
-        if (later && v.kind === "skip") lines.push(t("later", { n: later.id, s: later.save }));
-        if (v.kind !== "none" && stage.id >= Game.STAGES.length && stage.id < Game.LAST) lines.push(t("unknownLater"));
-        lines.push(t("estimate", { n: Math.round(v.plan.mean * stage.pick) }));
-        if (v.kind !== "none") extra = compare(advice.opts, v.plan);
-      } else if (advice && advice.tooMany) lines.push(t("tooMany"));
+        if (v.rule) { if (v.kind !== "none") lines.push(t("byRule")); }
+        else {
+          if (v.kind === "now" || v.kind === "wait") lines.push(p.plan.length > 1 ? t("planMany", { n: p.plan.length, w: moments(p.plan), s }) : t("planOne", { s }));
+          lines.push(t("estimate", { n: Math.round(p.mean * stage.pick) }));
+          if (v.kind !== "none") extra = compare(advice.opts, p);
+        }
+      }
       else if (odds && odds.total) lines.push(t("thinking"));
       if (can && !g.marking) extra = `<div class="row"><button data-a="use" class="${use ? "primary" : ""}">${t(mate ? "usedMate" : "used")}</button></div>` + extra;
     }
@@ -241,8 +250,8 @@
     if (form) { app.innerHTML = form.s ? editor() : detForm(); return; }
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
-      <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><span class="small">${t("spent", { n: g.spent })}</span></div>
-      <div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}</div>
+      <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><select id="goal" aria-label="${t("goalLabel")}">${GOALS.map(n => `<option value="${n}" ${n === goal ? "selected" : ""}>${t("goal", { n })}</option>`).join("")}</select></div>
+      <div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}<span class="spent">${t("spent", { n: g.spent })}</span></div>
       <ul class="help">${["hintTap", "hintDrag", matchMedia("(pointer:coarse)").matches ? "hintTouch" : "hintMouse"].map(k => { const [a, b] = t(k).split("|"); return `<li><b>${a}</b>${b}</li>`; }).join("")}</ul>
       <div class="grid ${focusOn()}" id="board">${cells()}</div>
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
@@ -315,6 +324,7 @@
     }
   });
   app.addEventListener("change", e => {
+    if (e.target.id === "goal") { goal = +e.target.value; save(); render(); }
     if (e.target.id !== "stage") return;
     visit(+e.target.value);
   });

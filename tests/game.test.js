@@ -35,12 +35,28 @@ test("shared boards round-trip, cost the receiver nothing, and reject junk", () 
   assert.equal(s.spent, 0); assert.deepEqual([s.cell[10], s.cell[24], s.cell[25], s.marks.has(25)], [1, 3, 2, true]);
   for (const junk of ["", "%%%", "e30", btoa('{"s":{"id":1,"pick":15,"mask":"<img>","pieces":[[1,2,3]]},"e":[]}')]) assert.equal(G.unshare(junk), null);
 });
-test("verdict waits only when waiting is clearly better", () => {
-  const o = (when, mean) => ({ when, mean }), I = Infinity;
-  assert.equal(G.verdict([o(I, 18)]).kind, "none");
-  assert.equal(G.verdict([o(I, 18), o(0, 17.9), o(1, 17.95)]).kind, "skip");
-  assert.equal(G.verdict([o(I, 18), o(0, 17), o(1, 16.9)]).kind, "now");
-  assert.equal(G.verdict([o(I, 18), o(0, 17), o(1, 16)]).plan.when, 1);
+const O = (plan, save) => ({ plan, save, mean: 18 - save }), free = () => 0;
+test("the advice picks the best plan, and needs a real gain", () => {
+  const d = (opts, c = 1, carry = free) => G.decide(opts, c, 20, carry);
+  assert.equal(d([O([], 0)], 0).kind, "none");
+  assert.equal(d([O([], 0), O([0], 0.05), O([1], 0.02)]).kind, "skip");
+  assert.equal(d([O([], 0), O([0], 1), O([1], 0.8)]).kind, "now");
+  const w = d([O([], 0), O([0], 1), O([1], 2)]); assert.deepEqual([w.kind, w.plan.plan], ["wait", [1]]);
+  const two = [O([], 0), O([1], 1.5), O([0, 2], 2.4)];
+  assert.deepEqual(d(two, 2).plan.plan, [0, 2]); assert.deepEqual(d(two, 1).plan.plan, [1], "cannot spend more than there is");
+  assert.deepEqual(d(two, 2, j => 25 * j).plan.plan, [1], "the second use is worth more later");
+  const k = d(two, 1, j => 40 * j); assert.deepEqual([k.kind, k.later], ["keep", 40]);
+});
+test("what a kept detector is worth follows the goal and the supply", () => {
+  const v = (id, goal, c, det = { charges: c, earned: 1, progress: 0 }) => { const f = G.carryValue(G.STAGES[id - 1] || { id, pick: G.PICKS[id - 1] }, { closed: 15, det }, goal); return f(c) - f(c - 1); };
+  assert.equal(v(4, 4, 1), 0, "nothing after the goal"); assert.ok(v(1, 4, 1) > 6, "stage 1 is the worst place to use it"); assert.ok(v(3, 12, 1) > 0);
+  assert.ok(v(20, 24, 12) < 1, "late stages earn more than they can use"); assert.equal(G.carryValue({ ...st(1), id: 0 }, { closed: 6, det: D0 }, 24)(3), 0);
+});
+test("boards too rich to simulate follow the rule of thirds", () => {
+  const T = { id: 0, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 2], [1, 3, 2], [2, 2, 2]] }, r = (charges, toFind, used, s = T) => G.decideByRule(s, { det: { charges }, toFind }, used, free);
+  assert.equal(r(0, 6, 0).kind, "none"); assert.deepEqual(r(1, 6, 0), { kind: "wait", k: 4 }); assert.deepEqual(r(2, 6, 0), { kind: "wait", k: 2 }); assert.equal(r(3, 6, 0).kind, "now");
+  assert.deepEqual(r(2, 6, 1), { kind: "wait", k: 2 }); assert.equal(r(1, 2, 0).kind, "now"); assert.equal(r(5, 1, 3).kind, "keep");
+  assert.equal(G.decideByRule({ ...T, id: 11 }, { det: { charges: 1 }, toFind: 6 }, 0, j => 500 * j).kind, "keep");
 });
 test("correcting the detector changes nothing else", () => {
   const ev = [{ t: "found", i: 24, a: 24, b: 25 }, { t: "empty", i: 10 }], a = G.replay(st(1), ev, D0), b = G.replay(st(1), [...ev, { t: "det", charges: 3, earned: 0, progress: 10 }], D0);
@@ -73,11 +89,6 @@ test("a changed board is told apart from the built-in one, and links cannot hold
 });
 test("a certain tile gets the full colour despite rounding", () => {
   for (const th of ["dark", "light"]) assert.equal(G.tileCss(1.0000000000000002, th), G.tileCss(1, th));
-});
-test("a detector is kept while enough later stages save more", () => {
-  const k = (id, charges, s) => (G.keepFor(st(id), charges, s) || {}).id;
-  assert.deepEqual([k(1, 1, 4), k(1, 4, 4), k(1, 5, 4), k(4, 1, 21), k(4, 2, 21), k(5, 1, 37)], [5, 5, undefined, 5, undefined, undefined]);
-  assert.equal(G.keepFor({ ...st(1), id: 0 }, 1, 4), null);
 });
 test("both languages have the same strings and placeholders", () => {
   const I = require("../i18n.js"), ph = s => (s.match(/\{\w+\}/g) || []).sort().join();

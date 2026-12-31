@@ -146,15 +146,15 @@ function createSolver() {
   }
 
   /* Play one random layout to the end. Dig the likeliest cell each time, and spend one
-     detector once `when` treasures (of the unlocated ones) are found and dug out.
-     Returns the number of paid digs. */
-  function simulate(e, rootHeat, when, rng) {
+     detector at each entry of `plan`: once that many of the unlocated treasures are found and
+     dug out. Returns the number of paid digs. */
+  function simulate(e, rootHeat, plan, rng) {
     const { T, L, pl, cover } = e, rnd = k => Math.floor(rng() * k);
     const owner = (l, x) => { const u = cover[x], o = l * T; for (let j = 0; j < T; j++) if (u[L[o + j]]) return L[o + j]; return -1; };
     const truth = rnd(e.n), own = new Int16Array(M).fill(-1);
     for (let j = 0; j < T; j++) { const p = L[truth * T + j]; for (const x of pl[p]) own[x] = p; }
     const cell = e.cell.slice(), isT = x => own[x] >= 0 || e.cell[x] === 2;
-    let S = e.all, n = e.n, found = 0, paid = 0, armed = when < Infinity;
+    let S = e.all, n = e.n, found = 0, paid = 0, used = 0;
 
     const narrow = keep => { const D = e.buf; let m = 0; for (let i = 0; i < n; i++) if (keep(S[i])) D[m++] = S[i]; S = D; n = m; };
     const reveal = (x, p) => {
@@ -174,10 +174,10 @@ function createSolver() {
     const closed = f => { const r = []; for (let x = 0; x < M; x++) if ((cell[x] === 0 || cell[x] === 2) && f(x)) r.push(x); return r; };
 
     for (;;) {
-      if (armed && found >= when && found < T) {
+      if (used < plan.length && found >= plan[used] && found < T) {
         const b = cell.indexOf(2);
         if (b >= 0) { paid++; open(b); continue; }
-        armed = false;
+        used++;
         const u = closed(isT);
         for (let k = 0; k < 3 && u.length; k++) { const x = u.splice(rnd(u.length), 1)[0]; narrow(l => owner(l, x) >= 0); }
       }
@@ -202,32 +202,54 @@ function createSolver() {
     }
   }
 
-  /* Compare never using a detector (Infinity), now (0), and after k more finds. Returns a
-     stepper, so the caller decides how long to run and can drop it when the board changes. */
-  function advisor(q, ht, canUse, rng = Math.random) {
+  /* The plans worth comparing with up to `uses` detectors for T treasures. A plan lists when
+     each one is spent. Some at once and the rest later covers what won in full-game runs. */
+  function plans(T, uses) {
+    const out = [[]], late = Array.from({ length: T }, (_, k) => k);
+    if (uses >= 1) for (const k of late) out.push([k]);
+    if (uses >= 2) { for (const j of late) for (const k of late) if (k >= j) out.push([j, k]); }
+    if (uses >= 3) { for (const k of late.slice(1)) out.push([0, 0, k], [0, k, k]); if (T > 2) out.push([0, Math.round(T / 3), Math.min(T - 1, Math.round(2 * T / 3))]); }
+    return out;
+  }
+  /* A small seeded generator, so every plan in a round plays the same layout. */
+  const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  /* Compare plans. `save` is the digs a plan saves over never using one. Returns a stepper, so
+     the caller decides how long to run and can drop it when the board changes. */
+  function advisor(q, ht, uses, rng = Math.random) {
     const T = q.rem.reduce((a, t) => a + t[2], 0);
     if (!T || !ht.total || ht.total > ENUM_LIMIT) return null;
-    const e = enumerate(q, ht.total), whens = [Infinity];
+    const e = enumerate(q, ht.total);
     if (!e) return null;
-    if (canUse) for (let k = 0; k < T; k++) whens.push(k);
-    const opts = whens.map(when => ({ when, n: 0, sum: 0, sq: 0, mean: 0, err: Infinity, live: true }));
+    const opts = plans(T, Math.min(uses, 3)).map(plan => ({ plan, n: 0, sum: 0, saved: 0, sq: 0, mean: 0, save: 0, err: Infinity, live: true })), never = opts[0];
+    let next = 0, seed = 0, base = 0;
     return {
       opts,
       step(ms, now = () => performance.now()) {
         const t0 = now();
-        do for (const o of opts) if (o.live) {
-          const v = simulate(e, ht.h, o.when, rng);
-          o.n++; o.sum += v; o.sq += v * v; o.mean = o.sum / o.n;
-          o.err = o.n < 20 ? Infinity : 1.96 * Math.sqrt(Math.max(0, o.sq / o.n - o.mean ** 2) / o.n);
+        do {
+          const o = opts[next];
+          if (!next) seed = Math.floor(rng() * 2 ** 32);
+          if (o.live) {
+            const v = simulate(e, ht.h, o.plan, seeded(seed)), d = next ? base - v : v;
+            if (!next) base = v;
+            o.n++; o.sum += v; o.mean = o.sum / o.n; o.saved += d; o.sq += d * d;
+            const m = o.saved / o.n;
+            if (o !== never) o.save = m;
+            o.err = o.n < 20 ? Infinity : 1.96 * Math.sqrt(Math.max(0, o.sq / o.n - m * m) / o.n);
+          }
+          next = (next + 1) % opts.length;
         } while (now() - t0 < ms);
-        const best = opts.reduce((a, b) => b.mean < a.mean ? b : a);
-        // Stop spending time on timings that are clearly worse. "Never" stays for the saving.
-        for (const o of opts) if (o.when !== Infinity && o.n >= 40 && o.mean - o.err > best.mean + best.err) o.live = false;
+        // Stop spending time on plans clearly worse than another with as many uses.
+        for (const o of opts) if (o !== never && o.live && o.n >= 40) {
+          const best = opts.reduce((a, b) => b.plan.length === o.plan.length && (!a || b.save > a.save) ? b : a, null);
+          if (o.save + o.err < best.save - best.err) o.live = false;
+        }
         return opts.every(o => !o.live || o.err < 0.2);
       },
     };
   }
 
-  return { heat, enumerate, simulate, advisor, ENUM_LIMIT };
+  return { heat, enumerate, simulate, plans, advisor, ENUM_LIMIT };
 }
 if (typeof module !== "undefined") module.exports = { createSolver };

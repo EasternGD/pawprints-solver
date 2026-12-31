@@ -59,7 +59,7 @@ test("ui", { skip, concurrency: true }, async t => {
       const u = await open(); await u.stage(5);
       await u.p.locator('[data-a="det"]').click(); await u.p.fill("#dc", "1"); await u.p.waitForTimeout(400); assert.equal(await u.p.inputValue("#dc"), "1", "typing survives solver updates"); await u.p.fill("#de", "3"); await u.p.fill("#dp", "85"); await u.p.locator('[data-a="saveDet"]').click();
       const y = (await u.box(0)).y;
-      await u.p.waitForFunction(() => /再找到 3 個後再用/.test(document.body.innerText));
+      await u.p.waitForFunction(() => /再找到 3 個寶藏後再用/.test(document.body.innerText));
       assert.equal((await u.box(0)).y, y, "advice must not move the board");
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/desk.png" });
       await u.p.locator('[data-a="use"]').click(); for (const x of [0, 1, 7]) await u.cell(x).click();
@@ -127,7 +127,7 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.waitForFunction(() => /沒有符合的擺法/.test(document.body.innerText)); assert.match(await u.text(), /已花 0 把/);
       const big = { stage: { id: 0, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 2], [1, 4, 2], [2, 3, 1], [3, 3, 1]] }, events: [], det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" };
       await u.p.evaluate(d => localStorage.setItem("pawprints.v1", JSON.stringify(d)), big); await u.p.reload();
-      await u.p.waitForFunction(() => /擺法還太多/.test(document.body.innerText)); assert.deepEqual(u.errors, []);
+      await u.p.waitForFunction(() => /擺法還太多，先照一般規則/.test(document.body.innerText)); assert.deepEqual(u.errors, []);
     }),
     t.test("touch: pinch, two fingers, and letting go off the board record nothing", async () => {
       const u = await open(phone), s = await u.ctx.newCDPSession(u.p); await u.stage(2); await u.p.waitForSelector(".c.best");
@@ -161,7 +161,7 @@ test("ui", { skip, concurrency: true }, async t => {
     }),
     t.test("stage 1 keeps the detector for a later stage", async () => {
       const u = await open(); await u.seed({ stage: G.STAGES[0], events: [{ t: "found", i: 17, a: 17, b: 24 }, { t: "found", i: 30, a: 30, b: 31 }], det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" });
-      await u.p.waitForFunction(() => /探測器先留著。這關用只省約 \d+ 把，留到第 5 關約省 37 把/.test(document.body.innerText));
+      await u.p.waitForFunction(() => /探測器先留著。這關用只省約 \d+ 把，留到後面約省 \d+ 把/.test(document.body.innerText));
       assert.doesNotMatch(await u.text(), /先挖完有/); assert.match(await u.p.locator(".next h2").innerText(), /60%/);
       assert.equal(await u.p.locator('[data-a="use"].primary').count(), 0); assert.match(await u.p.locator(".cmp.win").textContent(), /都不用/);
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/keep.png" });
@@ -184,6 +184,13 @@ test("ui", { skip, concurrency: true }, async t => {
       const hash = "#b=" + G.share(G.STAGES[1], [{ t: "empty", i: 8 }]), u = await open({ ...phone, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/15.0.0" }, URL0 + hash);
       await u.p.waitForURL(/\?openExternalBrowser=1/); await u.p.waitForSelector(".note"); assert.match(await u.text(), /已載入/); assert.equal((await u.saved()).stage.id, 2);
       const v = await open(phone); assert.ok(!v.p.url().includes("openExternalBrowser")); assert.deepEqual([...u.errors, ...v.errors], []);
+    }),
+    t.test("several detectors are spread out, and the goal decides what to keep", async () => {
+      const u = await open(); await u.seed({ stage: G.STAGES[4], events: [], det: { charges: 2, earned: 3, progress: 0 }, goal: 4, lang: "zh-Hant" });
+      await u.p.waitForFunction(() => /這關建議共用 2 次/.test(document.body.innerText), null, { timeout: 15000 }); await u.p.locator("summary").click(); assert.match(await u.text(), /用 1 次：找到第 \d 個後[\s\S]*用 2 次：/);
+      if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/many.png" });
+      await u.seed({ stage: G.STAGES[2], events: [], det: { charges: 1, earned: 1, progress: 0 }, goal: 4, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "4");
+      await u.p.locator("#goal").selectOption("16"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "16"); assert.deepEqual(u.errors, []);
     }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
       const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best"); await u.cell(16).click();
