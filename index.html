@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// LINE closes or moves its own window on a downward drag, and a page cannot stop that. This
+// parameter makes LINE hand the page to the phone's browser. It is added once, so it cannot loop.
+if (/\bLine\//i.test(navigator.userAgent) && !location.search.includes("openExternalBrowser"))
+  location.replace(location.pathname + "?openExternalBrowser=1" + location.hash);
+</script>
 <title>pawprints-solver</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">

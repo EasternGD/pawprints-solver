@@ -186,6 +186,11 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async v => { window.copied = v; } } }); }); await u.p.locator('[data-a="share"]').tap(); await u.p.waitForFunction(() => window.copied);
       const url = await u.p.evaluate(() => copied); assert.match(url, /index\.html\?openExternalBrowser=1#b=/); const v = await open({}, url); await v.p.waitForSelector(".note"); assert.match(await v.text(), /已載入/);
     }),
+    t.test("inside LINE the page asks for the phone's browser once, and keeps a shared board", async () => {
+      const hash = "#b=" + G.share(G.STAGES[1], [{ t: "empty", i: 8 }]), u = await open({ ...phone, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/15.0.0" }, URL0 + hash);
+      await u.p.waitForURL(/\?openExternalBrowser=1/); await u.p.waitForSelector(".note"); assert.match(await u.text(), /已載入/); assert.equal((await u.saved()).stage.id, 2);
+      const v = await open(phone); assert.ok(!v.p.url().includes("openExternalBrowser")); assert.deepEqual([...u.errors, ...v.errors], []);
+    }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
       const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best"); await u.cell(16).click();
       await u.drag(8, 9); assert.match(await u.text(), /對不上/); assert.equal(await u.p.locator("[data-bomb]").count(), 4);
