@@ -1,0 +1,7 @@
+{
+  "name": "pawprints-solver",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "playwright-core": "^1.0.0" }
+}

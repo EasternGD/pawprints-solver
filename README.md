@@ -1,0 +1,43 @@
+# pawprints-solver
+
+塔塔冒險隊「Operation Pawprints」挖寶活動的求解器。它算出每一格有寶藏的機率，並告訴你探測器什麼時候用最省十字鎬。
+
+A solver for the Operation Pawprints treasure dig in Clash of Critters. It shows the chance that each tile holds a treasure and when the Detector saves the most pickaxes. The page is in Traditional Chinese and English.
+
+## 使用
+
+目前是測試版。直接打開網頁：<https://easterngd.github.io/pawprints-solver/>。也可以下載後用瀏覽器打開 `index.html`，不需要安裝。紀錄只存在你自己的瀏覽器。
+
+| 動作 | 滑鼠 | 觸控 |
+|---|---|---|
+| 記錄挖空 | 點一下 | 點一下 |
+| 記錄寶藏 | 從挖到的那格拖過寶藏兩端 | 同左 |
+| 清掉某一格 | 對那格按右鍵 | 長按那格 |
+| 還原上一步 | 按「還原上一步」 | 同左 |
+
+框起來的格子是下一格要挖的位置。炸彈有炸開格子時，選炸開幾格，再點出那些格子。沒有就直接挖下一格。每一關的紀錄分開保存，換關不會清掉。要清掉時，切到那一關按「這關重來」。活動共 24 關。第 6 關之後還沒有資料，選那一關時會請你選盤面、填寶藏數量。遊戲的盤面或寶藏不同時，按「修改關卡」。
+
+## 限制
+
+- 第 1 到 5 關的資料來自先鋒服影片，正式服可能不同。
+- 探測器需要的十字鎬數量（150、240、之後 360）是從影片推估的。
+- 擺法超過 150 萬種時只顯示機率，挖幾格後才有探測器建議。
+
+## 開發
+
+沒有建置步驟。設計寫在 [docs/design.md](docs/design.md)。
+
+```sh
+npm install
+PW_CHROME=/path/to/chrome npm test   # 沒有設定 PW_CHROME 時會跳過介面測試
+```
+
+## 授權
+
+改自 Andy Jiang 的 [ClashOfCritterTreasureHuntSolver](https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver)，沿用 [PolyForm Noncommercial 1.0.0](LICENSE)，僅限非商業使用。
+
+Required Notice: Copyright 2026 Andy Jiang (https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver)
+
+`solver.js` 的 `heat()` 改寫自原專案的動態規劃，加上不規則盤面和探測器標記。其他程式為本專案新寫。
+
+玩家自製，與遊戲官方無關。

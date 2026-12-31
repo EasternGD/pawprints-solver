@@ -1,0 +1,395 @@
+"use strict";
+(() => {
+  const KEY = "pawprints.v1", D0 = { charges: 0, earned: 0, progress: 0 }, app = document.getElementById("app");
+  const copy = o => JSON.parse(JSON.stringify(o));
+  let stage = Game.STAGES[0], events = [], det = { ...D0 };       // det is the detector when the stage began
+  let others = {};                                               // records of the other stages by id: { stage, events, det, from }
+  let from;                                                      // the stage det was carried over from. null when the player typed det
+  let theme = "dark", lang = /^zh/i.test(navigator.language || "") ? "zh-Hant" : "en";
+  let g, odds = null, advice = null;                             // derived state, and the solver's answers for it
+  let mate = false, more = false, note = null, drag = null, form = null;
+  let held = false, stale = null;                                // a pressed pointer, and what waits to be redrawn
+  let noStore = false;                                           // storage is off
+
+  const t = (k, p = {}) => I18N[lang][k].replace(/\{(\w+)\}/g, (_, n) => p[n]);
+  /* Id 0 is a custom board from an older save or link. */
+  const boardOf = id => id === stage.id ? stage : others[id] ? others[id].stage : Game.STAGES.find(s => s.id === id);
+  const stageName = id => { const s = boardOf(id); return id ? t("stage", { n: id }) + (!s ? t("unset") : id <= Game.STAGES.length && !Game.builtIn(s) ? t("changed") : "") : t("custom"); };
+  const shape = p => `${p[0]}×${p[1]}`;
+
+  /* ---- storage ---- */
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ stage, events, det, from, others, lang, theme })); noStore = false; } catch { noStore = true; } }
+  function load() {
+    let text = null, d = null;
+    try { text = localStorage.getItem(KEY); } catch { /* save() reports it */ }
+    if (text === null) return;
+    try { d = JSON.parse(text); } catch { /* reported below */ }
+    d = d || {};
+    if (Object.hasOwn(I18N, d.lang)) lang = d.lang;
+    if (d.theme === "light") theme = "light";
+    // Keep every part that is still good, and say so when something was not.
+    let whole = true;
+    const read = r => {
+      if (!r || !Game.validStage(r.stage)) { whole = false; return null; }
+      const okDet = Game.validDetector(r.det), out = { stage: Game.tidy(r.stage), det: okDet ? r.det : { ...D0 }, events: [], from: r.from === null || Number.isInteger(r.from) ? r.from : undefined };
+      if (Array.isArray(r.events)) out.events = Game.salvage(out.stage, r.events, out.det);
+      if (!okDet || !Array.isArray(r.events) || out.events.length < r.events.length) whole = false;
+      return out;
+    };
+    const now = read(d);
+    if (now) ({ stage, events, det, from } = now); else if (Game.validDetector(d.det)) det = d.det;
+    for (const r of Object.values(d.others || {})) {
+      const o = read(r);
+      if (o && o.stage.id !== stage.id && !others[o.stage.id]) others[o.stage.id] = o; else whole = false;
+    }
+    if (!whole) note = { k: now || Object.keys(others).length ? "recovered" : "lostSave", bad: true };
+  }
+
+  /* ---- solver worker, built from source text so file:// works ---- */
+  const boot = () => {
+    const S = createSolver();
+    let job = 0;
+    onmessage = ({ data: { id, q, canUse, check } }) => {
+      if (check) { const h = S.heat(check); postMessage({ checked: h ? h.total > 0 ? "ok" : "badFit" : "badComplex" }); return; }
+      job = id;
+      const h = S.heat(q);
+      postMessage({ id, odds: h || { failed: true } });
+      if (!h) return;
+      const a = S.advisor(q, h, canUse);
+      if (!a) { postMessage({ id, advice: { tooMany: h.total > 1 } }); return; }
+      const t0 = performance.now();
+      (function run() {
+        if (job !== id) return;
+        const done = a.step(60) || performance.now() - t0 > 6000;
+        if (a.opts.every(o => o.n >= 20)) postMessage({ id, advice: { opts: a.opts.map(({ when, mean }) => ({ when, mean })) } });
+        if (!done) setTimeout(run, 0);
+      })();
+    };
+  };
+  const worker = new Worker(URL.createObjectURL(new Blob([`"use strict";${createSolver};(${boot})()`], { type: "text/javascript" })));
+  let job = 0;
+  /* Can the treasures fit this empty board, and can the solver handle it? Slow for rich sets, so the worker does it. */
+  const checks = [];                                             // callbacks, answered in order
+  function check(s, done) { checks.push(done); worker.postMessage({ check: Game.query(Game.replay(s, [], D0)) }); }
+  worker.onmessage = ({ data }) => {
+    if (data.checked) { checks.shift()(data.checked); return; }
+    if (data.id !== job) return;
+    if (data.odds) { odds = data.odds; stale = "all"; } else { advice = data.advice; stale = stale || "advice"; }
+    refresh();
+  };
+  /* Answers keep arriving while the player works. Never replace elements under a pressed
+     pointer or an open form, or the click and the typing are lost. */
+  function refresh() {
+    if (!stale || held || form) return;
+    if (stale === "all") render();
+    else { const c = app.querySelector(".next"); if (c && !g.won) { c.outerHTML = nextCard(); document.getElementById("board").className = "grid " + focusOn(); } }
+    stale = null;
+  }
+  const fingers = new Set();
+  let multi = false;                                             // more than one finger went down: not a dig until all are up
+  addEventListener("pointerdown", e => {
+    held = true;
+    if (e.isPrimary) { fingers.clear(); multi = false; }
+    fingers.add(e.pointerId);
+    if (fingers.size > 1) { multi = true; cancelDrag(); }
+  }, true);
+  for (const k of ["pointerup", "pointercancel"]) addEventListener(k, e => { fingers.delete(e.pointerId); setTimeout(() => { if (!fingers.size) { held = false; refresh(); } }, 0); }, true);
+  worker.onerror = () => { note = { k: "crash", bad: true }; render(); };
+
+  function update() {
+    g = Game.replay(stage, events, det); cancelDrag();
+    odds = advice = null;
+    save(); render();
+    worker.postMessage({ id: ++job, q: Game.query(g), canUse: g.det.charges > 0 });
+  }
+  /* A log that does not replay is never kept. */
+  function push(e) {
+    const log = [...events, mate && e.t !== "bomb" && e.t !== "det" ? { ...e, mate } : e];
+    if (Game.replay(stage, log, det)) { events = log; note = null; update(); }
+  }
+  function undo() { if (!events.length) return; events = events.slice(0, -1); note = null; update(); }
+  const stash = () => { others[stage.id] = { stage, events, det, from }; };
+  /* Switch stage. Each stage keeps its record. The Detector carries over to later stages, and a
+     fix in the stage it came from reaches the next one. */
+  function go(s) {
+    const S = stage.id, end = g.det;
+    stash();
+    let r = others[s.id];
+    if (!r) r = { stage: copy(s), events: [], det: end, from: S < s.id ? S : undefined };
+    else if (S < s.id && (r.from === S || (!r.events.length && r.from !== null))) r = { ...r, det: end, from: S };
+    delete others[s.id];
+    ({ stage, events, det, from } = r);
+    note = null; form = null; mate = false; update();
+  }
+  /* Put a new board in its stage's place. */
+  function replace(s, evs) {
+    const d = g.det;
+    if (s.id !== stage.id) stash();
+    delete others[s.id];
+    for (const r of Object.values(others)) if (r.from === s.id) r.from = undefined;
+    start(s, d); events = evs; from = undefined; update();
+  }
+  /* Would replacing stage id lose something? */
+  const holds = s => { const r = s.id === stage.id ? { stage, events } : others[s.id]; return !!r && (r.events.length > 0 || !(Game.builtIn(r.stage) || Game.sameBoard(r.stage, s))); };
+  /* Go to stage id. A stage nobody has drawn yet opens the editor, and cancel stays here. */
+  function visit(id) {
+    const s = boardOf(id);
+    if (id === stage.id) render(); else if (s) go(s);
+    else { form = { s: { id, pick: Game.PICKS[id - 1], mask: "#".repeat(49), pieces: [] }, fresh: true }; render(); scrollTo(0, 0); }
+  }
+  /* The stage without its digs. A Detector correction outlives them. */
+  function restart(s) {
+    const fix = events.findLast(e => e.t === "det");
+    if (fix) from = null;
+    start(s, fix ? { charges: fix.charges, earned: fix.earned, progress: fix.progress } : det);
+  }
+  function start(s, d) { stage = copy(s); events = []; det = d; note = null; form = null; mate = false; update(); }
+
+  /* ---- views ---- */
+  function cells() {
+    const top = odds && odds.h ? Math.max(...odds.h.map((v, x) => g.cell[x] === 0 ? v : 0)) : 0;
+    return g.cell.map((v, x) => {
+      let cls = `c v${v}`, text = ["", "✕", "⛏", "✓"][v] || "", css = "";
+      if (v === 0 && odds && odds.total) {
+        const p = odds.h[x];
+        text = Math.round(p * 100);
+        css = Game.tileCss(p, theme);
+        if (top > 0 && p > top - 1e-9 && g.toFind) cls += " best";
+      }
+      if (g.marks.has(x) && v !== 3) cls += " mark";
+      return `<div class="${cls}" data-x="${x}" style="${css}">${text}</div>`;
+    }).join("");
+  }
+  function compare(opts, plan) {
+    const max = Math.max(...opts.map(o => o.mean));
+    return `<details ${more ? "open" : ""}><summary>${t("compare")}</summary>${opts.map(o => `<div class="cmp ${o === plan ? "win" : ""}"><span>${o.when === Infinity ? t("never") : o.when ? t("after", { k: o.when }) : t("now")}</span><i style="width:${o.mean / max * 100}%"></i><span>${t("picks", { n: Math.round(o.mean * stage.pick) })}</span></div>`).join("")}</details>`;
+  }
+  /* The verdict for this stage, turned into "keep" when a later stage gains more. */
+  function plan() {
+    const v = Game.verdict(advice.opts), s = Math.round((v.save || 0) * stage.pick), later = v.kind === "none" ? null : Game.keepFor(stage, g.det.charges, s);
+    return later && v.kind !== "skip" ? { kind: "keep", plan: advice.opts.find(o => o.when === Infinity), s, later } : { ...v, s, later };
+  }
+  /* Which tiles the frame points at, so the board never disagrees with the next step. */
+  function focusOn() {
+    if (!g.toFind) return "buried";
+    if (!advice || !advice.opts || plan().kind !== "now") return "";
+    return g.buried ? "buried" : "none";
+  }
+  function nextCard() {
+    const lines = [], can = g.det.charges > 0 || mate;
+    let head, use = false, extra = "";
+    if (!g.toFind) {
+      head = t("digRest", { n: g.buried });
+      if (following()) { lines.push(t("digRestCost", { n: finished().spent })); extra = `<div class="row"><button class="primary" data-a="next">${t("nextStage")}</button></div>`; }
+    }
+    else {
+      const best = odds && odds.total ? Math.max(...odds.h.map((v, x) => g.cell[x] === 0 ? v : 0)) : null;
+      head = best === null ? "…" : t("digBest", { p: Math.round(best * 100) });
+      if (advice && advice.opts) {
+        const v = plan(), { s, later } = v;
+        if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy", { s })); }
+        else if (v.kind === "now") { head = t("useNow"); lines.push(t("useNowWhy", { s })); use = true; }
+        else if (v.kind === "wait") lines.push(t("wait", { k: v.plan.when, s }));
+        else if (v.kind === "keep") lines.push(t("keep", { s, n: later.id, l: later.save }));
+        else if (v.kind === "skip") lines.push(t("skip"));
+        if (later && v.kind === "skip") lines.push(t("later", { n: later.id, s: later.save }));
+        if (v.kind !== "none" && stage.id >= Game.STAGES.length && stage.id < Game.LAST) lines.push(t("unknownLater"));
+        lines.push(t("estimate", { n: Math.round(v.plan.mean * stage.pick) }));
+        if (v.kind !== "none") extra = compare(advice.opts, v.plan);
+      } else if (advice && advice.tooMany) lines.push(t("tooMany"));
+      else if (odds && odds.total) lines.push(t("thinking"));
+      if (can && !g.marking) extra = `<div class="row"><button data-a="use" class="${use ? "primary" : ""}">${t(mate ? "usedMate" : "used")}</button></div>` + extra;
+    }
+    return `<section class="card next"><p class="small">${t("next")}</p><h2>${head}</h2>${lines.map(l => `<p class="small">${l}</p>`).join("")}${extra}</section>`;
+  }
+  function below() {
+    let out = "";
+    if (odds && odds.failed) out += `<p class="note bad">${t("tooComplex")}</p>`;
+    else if (odds && !odds.total) out += `<p class="note bad">${t("contradiction")}</p>`;
+    if (note) out += `<p class="note ${note.bad ? "bad" : ""}" role="status">${t(note.k)}</p>`;
+    return out + (g.won ? "" : waiting() || (out ? "" : `<p class="small" style="margin:8px 0">${t("hint")} ${t(matchMedia("(hover:hover)").matches ? "hintMouse" : "hintTouch")}</p>`));
+  }
+  /* What the board is waiting for before the next dig. */
+  function waiting() {
+    if (g.marking) return `<section class="card"><b>${t("marking", { n: g.marking })}</b><p class="small">${t("markingHint")}</p></section>`;
+    if (g.askBomb) return `<section class="card"><b>${t("askBomb")}</b><p class="small">${t("askBombHint")}</p><div class="row">${[1, 2, 3, 4].map(n => `<button data-bomb="${n}">${n}</button>`).join("")}</div></section>`;
+    if (g.bombs) return `<section class="card"><b>${t("bombs", { n: g.bombs })}</b><p class="small">${t("bombsHint")}</p></section>`;
+    return "";
+  }
+  const following = () => stage.id && stage.id < Game.LAST ? stage.id + 1 : 0;
+  /* This stage with every located tile dug. Those digs are certain, and they fill the Detector. */
+  const rest = () => g.cell.flatMap((v, i) => v === 2 ? [{ t: "dig", i, free: mate, ...(mate && { mate }) }] : []);
+  const finished = () => Game.replay(stage, [...events, ...rest()], det);
+  function wonCard() {
+    return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;
+  }
+  const field = (k, id, v, max) => `<label class="f"><span>${t(k)}</span><input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" value="${v}"></label>`;
+  function editor() {
+    const { s } = form, maps = [...Game.STAGES.map(q => [t("stage", { n: q.id }), q.mask]), [t("full"), "#".repeat(49)]];
+    return `<div class="edit"><h1>${s.id ? t("stage", { n: s.id }) : t("custom")}${lang === "en" ? ": " : "："}${t(form.fresh ? "pickBoard" : "edit")}</h1><p class="small">${t(form.fresh ? "freshHint" : "editHint")}</p>
+      <div class="maps">${maps.map(([n, m], i) => `<button data-map="${i}" aria-pressed="${m === s.mask}" class="${m === s.mask ? "on" : ""}"><span class="mini">${[...m].map(c => `<i class="${c === "#" ? "on" : ""}"></i>`).join("")}</span>${n}</button>`).join("")}</div><div class="grid" style="margin-top:10px">${[...s.mask].map((c, x) => `<div class="c v${c === "#" ? 0 : 9}" data-x="${x}"></div>`).join("")}</div>
+      ${field("pickCost", "pick", s.pick, 999)}<p style="margin-top:12px"><b>${t("treasures")}</b></p>
+      ${Game.SHAPES.map((q, i) => { const p = s.pieces.find(z => shape(z) === shape(q)); return `<div class="step"><span>${shape(q)}</span><span><button data-dec="${i}" aria-label="${shape(q)} -">−</button><b>${p ? p[2] : 0}</b><button data-inc="${i}" aria-label="${shape(q)} +">+</button></span></div>`; }).join("")}
+      ${form.err ? `<p class="note bad">${t(form.err)}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveStage" ${form.busy ? "disabled" : ""}>${t(form.busy ? "checking" : "save")}</button></div></div>`;
+  }
+  const detForm = () => `<h1>${t("detEdit")}</h1>${field("detCharges", "dc", form.d.charges, 9999)}${field("detEarned", "de", form.d.earned, 9999)}${field("detProgress", "dp", form.d.progress, 359)}
+    ${form.err ? `<p class="note bad">${t(form.err, { n: Game.need(form.d.earned) - 1 })}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveDet">${t("save")}</button></div>`;
+  function render() {
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.theme = theme;
+    document.title = t("title");
+    if (form) { app.innerHTML = form.s ? editor() : detForm(); return; }
+    const focus = document.activeElement && document.activeElement.dataset.a;
+    app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
+      <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><span class="small">${t("spent", { n: g.spent })}</span></div>
+      <div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}</div>
+      <div class="grid ${focusOn()}" id="board">${cells()}</div>
+      <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
+      <div class="row"><button data-a="mate" class="${mate ? "on" : ""}" aria-pressed="${mate}">${t(mate ? "mateOn" : "mate")}</button><button data-a="share">${t("share")}</button></div>
+      <div class="row"><button data-a="edit">${t("edit")}</button><button data-a="reset" ${events.length ? "" : "disabled"}>${t("reset")}</button></div>
+      <p class="small" style="margin-top:12px">${t("detector", { c: g.det.charges, p: g.det.progress, n: Game.need(g.det.earned) })} <button class="link" data-a="det">${t("detEdit")}</button></p>
+      <footer><p>${t("source")}</p><p>${t("credit")} <a href="https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver" target="_blank" rel="noopener">GitHub</a></p></footer>`;
+    const back = focus && app.querySelector(`[data-a="${focus}"]`);
+    if (back) back.focus({ preventScroll: true });
+  }
+
+  /* ---- actions ---- */
+  const link = () => location.href.split("#")[0] + "#b=" + Game.share(stage, events);
+  const readEditor = () => { form.s.pick = document.getElementById("pick").value; };
+  /* A digit fixed halfway should not cost the record, so keep it whenever it still fits. */
+  function saveBoard(s, f) {
+    if (f.fresh) { go(s); return; }
+    const kept = !!Game.replay(s, events, det);
+    if (!kept && !confirm(t("editAsk"))) { f.busy = false; readEditor(); render(); return; }
+    if (!kept) { restart(s); return; }
+    stage = s; form = null; note = null; update();
+  }
+  const number = v => v === "" ? NaN : Math.round(+v);
+  const act = {
+    undo, lang() { lang = lang === "en" ? "zh-Hant" : "en"; save(); render(); },
+    theme() { theme = theme === "dark" ? "light" : "dark"; save(); render(); },
+    use() { push({ t: "use", n: Math.min(3, g.closed), free: mate }); },
+    mate() { mate = !mate; render(); },
+    next() { const n = following(); if (n) { events = [...events, ...rest()]; update(); visit(n); } else act.edit(); },
+    reset() {
+      if (confirm(t("resetAsk"))) restart(stage);
+    },
+    edit() { form = { s: copy(stage) }; render(); },
+    det() { form = { d: { ...g.det } }; render(); },
+    cancel() { form = null; stale = null; render(); },
+    async share() {
+      const u = link();
+      try { await navigator.clipboard.writeText(u); note = { k: "copied" }; render(); } catch { prompt(t("copyFail"), u); }
+    },
+    saveStage() {
+      readEditor();
+      const s = ({ id: form.s.id, pick: number(form.s.pick), mask: form.s.mask, pieces: form.s.pieces }), f = form;
+      f.err = !(s.pick >= 1 && s.pick <= 999) ? "badPick" : !s.pieces.length ? "badNone" : !Game.validStage(s) ? "badFit" : null;
+      if (!f.err) { f.busy = true; check(s, r => { if (form !== f || !f.busy) return; if (r === "ok") saveBoard(s, f); else { f.busy = false; f.err = r; readEditor(); render(); } }); }
+      render();
+    },
+    saveDet() {
+      const v = id => document.getElementById(id).value, raw = { charges: v("dc"), earned: v("de"), progress: v("dp") };
+      const d = { charges: number(raw.charges), earned: number(raw.earned), progress: number(raw.progress) };
+      if (!Game.validDetector(d)) { form = { d: raw, err: Game.validDetector({ ...d, progress: 0 }) ? "detBad" : "detBadCount" }; render(); return; }
+      form = null;
+      // A correction is one more event, so what was already recorded stays as it is.
+      if (events.length) push({ t: "det", ...d }); else { det = d; from = null; update(); }
+    },
+  };
+  app.addEventListener("click", e => {
+    const b = e.target.closest("button"), c = e.target.closest("[data-x]");
+    if (form && form.s && c) { form.busy = false; readEditor(); const i = +c.dataset.x, m = [...form.s.mask]; m[i] = m[i] === "#" ? "." : "#"; form.s.mask = m.join(""); render(); return; }
+    if (!b) return;
+    const d = b.dataset;
+    if (d.a) act[d.a]();
+    else if (d.map) { form.busy = false; readEditor(); form.s.mask = d.map < Game.STAGES.length ? Game.STAGES[d.map].mask : "#".repeat(49); render(); }
+    else if (d.bomb) push({ t: "bomb", n: +d.bomb });
+    else if (d.inc || d.dec) {
+      form.busy = false; readEditor();
+      const [a, z] = Game.SHAPES[+(d.inc || d.dec)], ps = form.s.pieces, p = ps.find(q => q[0] === a && q[1] === z);
+      if (d.inc) { if (!p) ps.push([a, z, 1]); else if (p[2] < 9) p[2]++; } else if (p && !--p[2]) ps.splice(ps.indexOf(p), 1);
+      render();
+    }
+  });
+  app.addEventListener("change", e => {
+    if (e.target.id !== "stage") return;
+    visit(+e.target.value);
+  });
+  app.addEventListener("toggle", e => { more = e.target.open; }, true);
+
+  /* ---- board: tap is empty, drag is a treasure, right button or long press clears that tile ---- */
+  const LONG_PRESS = 500;
+  const cellAt = e => {
+    const b = document.getElementById("board").getBoundingClientRect(), c = Math.floor((e.clientX - b.left) / b.width * 7), r = Math.floor((e.clientY - b.top) / b.height * 7);
+    return r >= 0 && r < 7 && c >= 0 && c < 7 ? r * 7 + c : null;
+  };
+  function cancelDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer); drag = null;
+    app.querySelectorAll("#board .good, #board .wrong").forEach(el => el.classList.remove("good", "wrong"));
+  }
+  function clearAt(x) {
+    const log = Game.clearTile(stage, events, det, x);
+    if (log) { events = log; note = null; update(); }
+    return !!log;
+  }
+  function tap(x) {
+    const v = g.cell[x], free = mate || g.bombs > 0;
+    if (g.marking) { if (v === 0 || v === 2) push({ t: "mark", i: x }); }
+    else if (v === 2) push({ t: "dig", i: x, free });
+    else if (v === 0 && g.marks.has(x)) { note = { k: "markedNotEmpty", bad: true }; render(); }
+    else if (v === 0) push({ t: "empty", i: x, free });
+  }
+  app.addEventListener("contextmenu", e => { if (e.target.closest("#board")) e.preventDefault(); });
+  app.addEventListener("pointerdown", e => {
+    if (form || multi || !e.target.closest("#board")) return;
+    const x = cellAt(e);
+    cancelDrag();
+    if (x === null || g.cell[x] === 9) return;
+    if (e.pointerType === "mouse" && e.button === 2) { clearAt(x); return; }
+    if (e.button) return;
+    const d = drag = { x, at: x, id: e.pointerId, r0: x / 7 | 0, r1: x / 7 | 0, c0: x % 7, c1: x % 7 };
+    // After a long press the release records nothing, but a slow finger may still go on to drag.
+    if (e.pointerType !== "mouse") d.timer = setTimeout(() => { if (d.a === undefined && d.at === x) { d.long = true; if (clearAt(x)) cancelDrag(); } }, LONG_PRESS);
+  });
+  addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (e.pointerType === "mouse" && e.buttons !== 1) { cancelDrag(); return; }
+    const x = drag.at = cellAt(e);
+    if (x === null || g.marking || g.cell[drag.x] !== 0) return;
+    // The box grows to cover every tile the drag passed, so a treasure hit in the middle works.
+    const r = x / 7 | 0, c = x % 7, d = drag;
+    d.r0 = Math.min(d.r0, r); d.r1 = Math.max(d.r1, r); d.c0 = Math.min(d.c0, c); d.c1 = Math.max(d.c1, c);
+    if (d.r0 === d.r1 && d.c0 === d.c1) return;
+    d.a = d.r0 * 7 + d.c0; d.b = d.r1 * 7 + d.c1;
+    const box = Game.rect(d.a, d.b).cells, ok = Game.fits(g, d.a, d.b);
+    app.querySelectorAll("#board [data-x]").forEach(el => { const on = box.includes(+el.dataset.x); el.classList.toggle("good", on && ok); el.classList.toggle("wrong", on && !ok); });
+  });
+  addEventListener("pointercancel", cancelDrag);
+  addEventListener("pointerup", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag, x = cellAt(e);
+    cancelDrag();
+    if (e.button || x === null || g.cell[x] === 9) return;       // let go off the board: changed their mind
+    if (d.a === undefined) { if (x === d.x && !d.long) tap(x); }
+    else if (Game.fits(g, d.a, d.b)) push({ t: "found", i: d.x, a: d.a, b: d.b, free: mate || g.bombs > 0 });
+    else { note = { k: "badShape", bad: true }; render(); }
+  });
+
+  /* ---- start ---- */
+  function openLink() {
+    const m = location.hash.match(/^#b=(.+)$/);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    const got = Game.unshare(m[1]);
+    if (!got) { note = { k: "badLink", bad: true }; return; }
+    check(got.stage, r => {
+      if (r !== "ok") { note = { k: "badLink", bad: true }; render(); return; }
+      if (holds(got.stage) && !confirm(t("replace"))) return;
+      replace(got.stage, got.events); note = { k: "loaded" }; render();
+    });
+  }
+  addEventListener("hashchange", () => { openLink(); if (!form) render(); });
+  load(); update(); openLink(); if (note) render();
+})();
