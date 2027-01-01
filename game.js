@@ -13,12 +13,13 @@ const Game = (() => {
     { id: 7, pick: 25, mask: "####...|#####..|######.|#######|.######|..#####|...####", pieces: [[1, 3, 2], [1, 4, 1], [2, 3, 1]] },
     { id: 8, pick: 25, mask: "#######|#######|###.###|##...##|###.###|#######|#######", pieces: [[1, 2, 2], [1, 3, 2], [3, 3, 1]] },
     { id: 9, pick: 25, mask: "..#####|#######|#####..|#######|..#####|#######|#####..", pieces: [[1, 2, 4], [2, 4, 1]] },
+    { id: 10, pick: 35, mask: "..###..|.#####.|.#####.|#######|#######|#######|..###..", pieces: [[1, 2, 2], [1, 4, 2], [2, 3, 1]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
   /* The treasure sets seen for each built-in stage. The first is the default.
      Stages 2 and 3: the live server, then the Pioneer Server video. */
   const SETS = Object.fromEntries(STAGES.map(s => [s.id, [s.pieces]]));
   SETS[2].push([[1, 3, 2], [2, 2, 1]]); SETS[3].push([[1, 2, 3], [3, 3, 1]]);
-  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 9.
+  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 10.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
   // Estimates. The first four come from the Pioneer Server video. The next three
   // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
@@ -164,11 +165,11 @@ const Game = (() => {
   }
 
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
-     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 10 to 24 use the previous
+     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 11 to 24 use the previous
      event's treasures on open boards, so they only show roughly what a later stage is worth. */
   const A = [34.9, 2.05, 2.58, 2.58], B = [30.4, 3.21, 3.90, 3.90], C = [34.2, 2.33, 3.08, 3.08];
   const TYPICAL = [[7.1, 0.41, 0.41, 0.41], [13.3, 1.31, 1.31, 1.31], [18.3, 0.64, 0.77, 0.77], [18.5, 1.35, 1.58, 1.58], [22.8, 2.45, 2.94, 2.94], [19.5, 1.00, 1.24, 1.24],
-    [20.2, 1.39, 1.65, 1.65], [27.5, 2.58, 3.35, 3.35], [26.0, 3.12, 4.13, 4.13], [31.1, 2.92, 3.68, 3.68], [31.5, 2.43, 3.83, 3.83], A,
+    [20.2, 1.39, 1.65, 1.65], [27.5, 2.58, 3.35, 3.35], [26.0, 3.12, 4.13, 4.13], [22.3, 1.77, 2.16, 2.16], [31.5, 2.43, 3.83, 3.83], A,
     [30.4, 3.59, 3.87, 3.87], [26.7, 1.08, 1.31, 1.31], [33.6, 2.45, 3.28, 3.28], B, C, A, B, C, A, B, C, A];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
   const gain = (id, k) => k ? TYPICAL[id - 1][Math.min(3, k)] : 0;
