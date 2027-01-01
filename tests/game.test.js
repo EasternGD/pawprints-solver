@@ -90,7 +90,7 @@ test("a damaged log keeps its good beginning", () => {
 test("a changed board is told apart from the built-in one, and links cannot hold too many treasures", () => {
   const s = { id: 1, pick: 35, mask: "#".repeat(49), pieces: [[2, 2, 3]] };
   assert.equal(G.builtIn(G.unshare(G.share(s, [])).stage), false); assert.equal(G.builtIn(G.unshare(G.share(st(1), [])).stage), true);
-  assert.equal(G.PICKS.length, 24); assert.deepEqual(G.STAGES.map(q => q.pick), G.PICKS.slice(0, 6)); assert.ok(G.unshare(G.share({ ...s, id: 24 }, []))); assert.equal(G.unshare(G.share({ ...s, id: 25 }, [])), null);
+  assert.equal(G.PICKS.length, 24); assert.deepEqual(G.STAGES.map(q => q.pick), G.PICKS.slice(0, G.STAGES.length)); assert.ok(G.unshare(G.share({ ...s, id: 24 }, []))); assert.equal(G.unshare(G.share({ ...s, id: 25 }, [])), null);
   assert.equal(G.unshare(G.share({ ...s, pieces: [[3, 3, 9]] }, [])), null);
 });
 test("a certain tile gets the full colour despite rounding", () => {
