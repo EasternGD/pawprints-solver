@@ -20,6 +20,7 @@ const Game = (() => {
     { id: 14, pick: 70, mask: "#######|#.....#|#######|#.....#|#######|#.....#|#######", pieces: [[1, 3, 2], [1, 4, 2]] },
     { id: 15, pick: 70, mask: "###.###|#######|#######|###.###|#######|#######|###.###", pieces: [[1, 2, 1], [2, 2, 2], [3, 3, 1]] },
     { id: 16, pick: 100, mask: "..###..|.#####.|#######|#######|#######|.#####.|..###..", pieces: [[1, 2, 3], [1, 4, 1], [3, 3, 1]] },
+    { id: 17, pick: 100, mask: "..#####|#######|#######|###.###|#######|#######|#####..", pieces: [[1, 2, 2], [1, 3, 2], [2, 3, 1], [2, 4, 1]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
   /* The treasure sets seen for each built-in stage. The first is the default.
      Stages 2 and 3: the live server, then the Pioneer Server video. Stages 4, 6, 7, 9 and 11: several teams on the live server. */
@@ -28,7 +29,7 @@ const Game = (() => {
   SETS[4].push([[1, 3, 1], [2, 3, 2]], [[1, 3, 3], [2, 3, 1]]);
   SETS[6].push([[1, 2, 1], [2, 2, 2], [2, 3, 1]]); SETS[7].push([[1, 4, 2], [2, 2, 2]]); SETS[9].push([[1, 3, 2], [2, 3, 1], [2, 4, 1]]);
   SETS[11].push([[1, 3, 3], [2, 3, 2]]);
-  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 16.
+  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 17.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
   // Estimates. The first four come from the Pioneer Server video. The next nine
   // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
@@ -37,8 +38,9 @@ const Game = (() => {
   // 126 degrees after stages 11 and 12, so the 9th is 1000 and the 10th 1100. After stage 13,
   // 405 fill 121.5, so the 11th is 1200. After
   // stage 14, 325 fill 97.25, so the 12th is 1200 too. After stage 15, 525 fill 125.75, so the
-  // 13th is 1500. Later ones are unknown, so 1500 repeats.
-  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800, 900, 1000, 1100, 1200, 1200, 1500];
+  // 13th is 1500. After stage 16, 1025 fill 246, so the 14th is 1500 too. Later ones are unknown,
+  // so 1500 repeats.
+  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800, 900, 1000, 1100, 1200, 1200, 1500, 1500];
   const need = earned => DETECTOR_NEED[Math.min(earned, DETECTOR_NEED.length - 1)];
 
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -175,15 +177,16 @@ const Game = (() => {
   }
 
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
-     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 17 to 24 use the previous
+     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 18 to 24 use the previous
      event's treasures on open boards, so they only show roughly what a later stage is worth. */
   const A = [30.4, 2.46, 3.15, 3.61], B = [34.0, 1.52, 2.30, 2.68], C = [35.1, 1.65, 2.01, 2.27];
   const TYPICAL = [[6.8, 0.27, 0.41, 0.41], [12.7, 0.83, 1.33, 1.36], [16.6, 0.46, 0.69, 0.77], [17.1, 0.94, 1.4, 1.55], [21, 1.91, 2.56, 2.9], [18.5, 0.69, 1.13, 1.24],
     [19.3, 0.95, 1.46, 1.64], [25.8, 1.96, 2.77, 3.29], [24.1, 2.32, 3.73, 3.96], [22.3, 1.42, 1.79, 2.05], [24, 0.78, 1.41, 1.43], [30.3, 1.41, 2.07, 2.34],
-    [16.2, 0.06, 0.10, 0.11], [17.2, 0.81, 1.48, 1.58], [24.5, 1.63, 2.36, 2.69], [23.0, 1.29, 1.75, 1.95], B, C, A, B, C, A, B, C];
+    [16.2, 0.06, 0.10, 0.11], [17.2, 0.81, 1.48, 1.58], [24.5, 1.63, 2.36, 2.69], [23.0, 1.29, 1.75, 1.95], [28.5, 1.24, 1.72, 2.0], C, A, B, C, A, B, C];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
   /* About how many Detectors a player has earned when stage id begins, using one in each stage.
-     Right for all six stages (9 and 12 to 16) where one live player's count is known. */
+     Right for six of the seven stages where one live player's count is known (9 and 12 to 16). For
+     stage 17 it is one too many, which changes nothing, as a full ring is 1500 either way. */
   function earnedBy(id) {
     let n = 0, left = 0;
     for (let i = 0; i < id - 1; i++) left += (TYPICAL[i][0] - TYPICAL[i][1]) * PICKS[i];

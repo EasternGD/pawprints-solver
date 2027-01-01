@@ -12,15 +12,15 @@ test("detector progress reproduces the four recorded stages", () => {
   const seen = [90, 150, 315, 280].map(v => { add(v); return [d.charges, Math.round(100 * d.progress / G.need(d.earned))]; });
   assert.deepEqual(seen, [[0, 60], [1, 38], [2, 46], [3, 24]]);
 });
-test("detector progress matches the live ring from stage 6 to 15", () => {
-  // Ring angles measured in thirteen screenshots. Uses are earned in stages 7, 8 and 10 to 15.
+test("detector progress matches the live ring from stage 6 to 16", () => {
+  // Ring angles measured in fourteen screenshots. Uses are earned in stages 7, 8 and 10 to 16.
   const d = { charges: 0, earned: 4, progress: 45 }, turn = () => 360 * d.progress / G.need(d.earned), near = (a, b) => assert.ok(Math.abs(a - b) < 1.2, `${a} vs ${b}`);
   near(turn(), 26.25); d.progress += 340; near(turn(), 231.25); d.progress += 225; assert.ok(d.progress >= G.need(4)); d.progress -= G.need(4); d.earned++; near(turn(), 4.5); d.progress += 200; near(turn(), 107.5);
   d.progress += 75; near(turn(), 146.25); d.progress += 450 + 25; d.progress -= G.need(d.earned++); near(turn(), 26.25);
   d.progress += 475 + 4 * 25; near(turn(), 285.75); d.progress += 665 + 35; d.progress -= G.need(d.earned++); d.progress += 35; near(turn(), 228.75);
   d.progress += 735 + 35; d.progress -= G.need(d.earned++); near(turn(), 158.5); d.progress += 910 + 35; d.progress -= G.need(d.earned++); near(turn(), 125.75);
   d.progress += 1120; d.progress -= G.need(d.earned++); near(turn(), 121.5); d.progress += 1050 + 70; d.progress -= G.need(d.earned++); near(turn(), 97.25);
-  d.progress += 1330 + 70; d.progress -= G.need(d.earned++); near(turn(), 125.75);
+  d.progress += 1330 + 70; d.progress -= G.need(d.earned++); near(turn(), 125.75); d.progress += 1900 + 100; d.progress -= G.need(d.earned++); near(turn(), 246.5);
 });
 test("empty digs count double and bomb or teammate digs are free", () => {
   const s = G.replay(st(1), [{ t: "empty", i: 10 }, { t: "bomb", n: 1 }, { t: "empty", i: 24, free: true }], D0);
