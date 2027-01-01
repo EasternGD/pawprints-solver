@@ -2,13 +2,14 @@
 const test = require("node:test"), assert = require("node:assert/strict");
 const { createSolver } = require("../solver.js"), Game = require("../game.js"), OPENINGS = require("../openings.js");
 const S = createSolver(), D0 = { charges: 0, earned: 0, progress: 0 };
+const listable = s => S.heat(query(s)).total <= 5e6;   // the same limit as in tools/openings.js
 const boards = Object.entries(Game.SETS).flatMap(([id, sets]) => sets.map(pieces => ({ ...Game.STAGES.find(s => s.id === +id), pieces })));
 const query = (s, ev = []) => Game.query(Game.replay(s, ev, D0)), look = (q, uses) => Game.opening(OPENINGS.boards, S.plans, q, uses);
 
-test("openings.js matches the solver and every built-in board. If not, run: node tools/openings.js", () => {
+test("openings.js matches the solver and every built-in board that can be listed. If not, run: node tools/openings.js", () => {
   assert.equal(OPENINGS.rules, Game.rules(createSolver));
-  assert.deepEqual(Object.keys(OPENINGS.boards).sort(), boards.map(s => Game.openingKey(query(s))).sort());
-  for (const s of boards) { const T = s.pieces.reduce((a, p) => a + p[2], 0), row = OPENINGS.boards[Game.openingKey(query(s))]; assert.equal(row.length, S.plans(T, 3).length); assert.ok(row.every(v => v > 0 && v <= row[0] + 0.1)); }
+  assert.deepEqual(Object.keys(OPENINGS.boards).sort(), boards.filter(listable).map(s => Game.openingKey(query(s))).sort());
+  for (const s of boards.filter(listable)) { const T = s.pieces.reduce((a, p) => a + p[2], 0), row = OPENINGS.boards[Game.openingKey(query(s))]; assert.equal(row.length, S.plans(T, 3).length); assert.ok(row.every(v => v > 0 && v <= row[0] + 0.1)); }
 });
 test("openings.js agrees with a fresh simulation", () => {
   for (const id of [1, 2, 4]) {

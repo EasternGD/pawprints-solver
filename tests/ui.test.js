@@ -220,7 +220,7 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.drag(22, 8); assert.deepEqual((await u.saved()).events.at(-1), { t: "found", i: 22, a: 8, b: 22, free: false }, "dragging works too");
       // Every treasure pinned down: going on digs the nine tiles left.
       const all = { ...seed([...events.slice(0, -1), { t: "use", n: 3 }, ...[39, 40, 41].map(mk)]), det: { charges: 2, earned: 7, progress: 535 } };
-      await u.seed(all, false); await u.p.waitForFunction(() => /再挖掉有 ⛏ 的 9 格/.test(document.body.innerText)); await u.p.locator('[data-a="next"]').click(); await u.p.locator('[data-a="cancel"]').click(); assert.match(await u.text(), /通關，你花了 735 把/);
+      await u.seed(all, false); await u.p.waitForFunction(() => /再挖掉有 ⛏ 的 9 格/.test(document.body.innerText)); await u.p.locator('[data-a="next"]').click(); await u.stage(11); assert.match(await u.text(), /通關，你花了 735 把/);
       assert.deepEqual(u.errors, []);
     }),
     t.test("a dug tile can be changed to a bomb's afterwards", async () => {

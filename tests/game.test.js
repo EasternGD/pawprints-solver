@@ -13,11 +13,12 @@ test("detector progress reproduces the four recorded stages", () => {
   assert.deepEqual(seen, [[0, 60], [1, 38], [2, 46], [3, 24]]);
 });
 test("detector progress matches the live ring from stage 6 to 11", () => {
-  // Ring angles measured in eight screenshots. Uses are earned in stages 7, 8 and 10.
+  // Ring angles measured in nine screenshots. Uses are earned in stages 7, 8, 10 and 11.
   const d = { charges: 0, earned: 4, progress: 45 }, turn = () => 360 * d.progress / G.need(d.earned), near = (a, b) => assert.ok(Math.abs(a - b) < 1.2, `${a} vs ${b}`);
   near(turn(), 26.25); d.progress += 340; near(turn(), 231.25); d.progress += 225; assert.ok(d.progress >= G.need(4)); d.progress -= G.need(4); d.earned++; near(turn(), 4.5); d.progress += 200; near(turn(), 107.5);
   d.progress += 75; near(turn(), 146.25); d.progress += 450 + 25; d.progress -= G.need(d.earned++); near(turn(), 26.25);
   d.progress += 475 + 4 * 25; near(turn(), 285.75); d.progress += 665 + 35; d.progress -= G.need(d.earned++); d.progress += 35; near(turn(), 228.75);
+  d.progress += 735 + 2 * 35; d.progress -= G.need(d.earned++); near(turn(), 158.5);
 });
 test("empty digs count double and bomb or teammate digs are free", () => {
   const s = G.replay(st(1), [{ t: "empty", i: 10 }, { t: "bomb", n: 1 }, { t: "empty", i: 24, free: true }], D0);
