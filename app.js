@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   // Every third stage gives a key.
-  const VERSION = "1.32.1";                                      // raise it with every release. docs/design.md says how
+  const VERSION = "1.32.2";                                      // raise it with every release. docs/design.md says how
   const GOALS = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30];
   /* Older saves and links hold goals that are no longer offered, 4, 8, 16 and 20. Take the nearest. */
   const goalOf = v => Number.isInteger(v) && v > 0 ? GOALS.reduce((a, n) => Math.abs(n - v) < Math.abs(a - v) ? n : a) : goal;
