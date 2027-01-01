@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   // Every third stage gives a key.
-  const GOALS = [3, 6, 9, 12, 15, 18, 21, 24];
+  const GOALS = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30];
   /* Older saves and links hold goals that are no longer offered, 4, 8, 16 and 20. Take the nearest. */
   const goalOf = v => Number.isInteger(v) && v > 0 ? GOALS.reduce((a, n) => Math.abs(n - v) < Math.abs(a - v) ? n : a) : goal;
   const KEY = "pawprints.v1", D0 = { charges: 0, earned: 0, progress: 0 }, app = document.getElementById("app");
@@ -18,7 +18,7 @@
   const t = (k, p = {}) => I18N[lang][k].replace(/\{(\w+)\}/g, (_, n) => p[n]);
   /* Id 0 is a custom board from an older save or link. */
   const boardOf = id => id === stage.id ? stage : others[id] ? others[id].stage : Game.STAGES.find(s => s.id === id);
-  const stageName = id => { const s = boardOf(id); return id ? t("stage", { n: id }) + (!s ? t("unset") : id <= Game.STAGES.length && !Game.builtIn(s) ? t("changed") : "") : t("custom"); };
+  const stageName = id => { const s = boardOf(id); return id ? t("stage", { n: id }) + (Game.builtIn(s) ? "" : t("changed")) : t("custom"); };
   const shape = p => `${p[0]}×${p[1]}`;
   /* The same treasure drawn as tiles. */
   const icon = p => `<span class="tre" role="img" aria-label="${shape(p)}" title="${shape(p)}" style="grid-template-columns:repeat(${p[1]},9px)">${"<i></i>".repeat(p[0] * p[1])}</span>`;
@@ -163,12 +163,7 @@
   }
   /* Would replacing stage id lose something? */
   const holds = s => { const r = s.id === stage.id ? { stage, events } : others[s.id]; return !!r && (r.events.length > 0 || !(Game.builtIn(r.stage) || Game.sameBoard(r.stage, s))); };
-  /* Go to stage id. A stage nobody has drawn yet opens the editor, and cancel stays here. */
-  function visit(id) {
-    const s = boardOf(id);
-    if (id === stage.id) render(); else if (s) go(s);
-    else { form = { s: { id, pick: Game.PICKS[id - 1], mask: "#".repeat(49), pieces: [] }, fresh: true }; render(); scrollTo(0, 0); }
-  }
+  function visit(id) { if (id === stage.id) render(); else go(boardOf(id)); }
   /* The stage without its digs. A Detector correction outlives them. */
   function restart(s) {
     // Later stages were played before this one, in an earlier round. Their Detector numbers
@@ -178,10 +173,10 @@
     if (fix) from = null;
     start(s, fix ? { charges: fix.charges, earned: fix.earned, progress: fix.progress } : det);
   }
-  /* A new team: no digs and no Detector anywhere. Boards the player drew for the stages that are not built in stay. */
+  /* A new team: no digs and no Detector anywhere, and every board as built in. */
   function fresh() {
     stash();
-    others = Object.fromEntries(Object.values(others).filter(r => !r.stage.id || r.stage.id > Game.STAGES.length).map(r => [r.stage.id, { stage: r.stage, events: [], det: { ...D0 }, from: undefined }]));
+    others = Object.fromEntries(Object.values(others).filter(r => !r.stage.id).map(r => [r.stage.id, { stage: r.stage, events: [], det: { ...D0 }, from: undefined }]));
     from = undefined; start(Game.STAGES[0], { ...D0 });
   }
   function start(s, d) { stage = copy(s); events = []; det = d; note = null; form = null; mate = false; update(); }
@@ -312,9 +307,11 @@
     return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;
   }
   const field = (k, id, v, max) => `<label class="f"><span>${t(k)}</span><input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" value="${v}"></label>`;
+  /* Boards to start an edit from. Several late stages are the full square, so it is listed once. */
+  const FULL = "#".repeat(49), MAPS = [...Game.STAGES.filter(q => q.mask !== FULL), { mask: FULL }];
   function editor() {
-    const { s } = form, maps = [...Game.STAGES.map(q => [t("stage", { n: q.id }), q.mask]), [t("full"), "#".repeat(49)]];
-    return `<div class="edit"><h1>${s.id ? t("stage", { n: s.id }) : t("custom")}${lang === "en" ? ": " : "："}${t(form.fresh ? "pickBoard" : "edit")}</h1><p class="small">${t(form.fresh ? "freshHint" : "editHint")}</p>
+    const { s } = form, maps = MAPS.map(q => [q.id ? t("stage", { n: q.id }) : t("full"), q.mask]);
+    return `<div class="edit"><h1>${s.id ? t("stage", { n: s.id }) : t("custom")}${lang === "en" ? ": " : "："}${t("edit")}</h1><p class="small">${t("editHint")}</p>
       <div class="maps">${maps.map(([n, m], i) => `<button data-map="${i}" aria-pressed="${m === s.mask}" class="${m === s.mask ? "on" : ""}"><span class="mini">${[...m].map(c => `<i class="${c === "#" ? "on" : ""}"></i>`).join("")}</span>${n}</button>`).join("")}</div><div class="grid" style="margin-top:10px">${[...s.mask].map((c, x) => `<div class="c v${c === "#" ? 0 : 9}" data-x="${x}"></div>`).join("")}</div>
       ${field("pickCost", "pick", s.pick, 999)}<p style="margin-top:12px"><b>${t("treasures")}</b></p>
       ${Game.SHAPES.map((q, i) => { const p = s.pieces.find(z => shape(z) === shape(q)); return `<div class="step"><span>${icon(q)}${shape(q)}</span><span><button data-dec="${i}" aria-label="${shape(q)} -">−</button><b>${p ? p[2] : 0}</b><button data-inc="${i}" aria-label="${shape(q)} +">+</button></span></div>`; }).join("")}
@@ -337,7 +334,7 @@
     ${form.err ? `<p class="note bad">${t(form.err, { n: Game.need(form.d.earned) - 1 })}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveDet">${t("save")}</button></div>`;
   function goalNote() {
     const cost = Game.costTo(goal), k = Game.keysBy(goal);
-    return `<p class="small">${cost ? t("goalCost", { k, n: (Math.round(cost / 10) * 10).toLocaleString("en") }) : t("goalKeys", { k })}</p>`;
+    return `<p class="small">${t("goalCost", { k, n: (Math.round(cost / 10) * 10).toLocaleString("en") })}</p>`;
   }
   function render() {
     document.documentElement.lang = lang;
@@ -390,7 +387,6 @@
   const readEditor = () => { form.s.pick = document.getElementById("pick").value; };
   /* A digit fixed halfway should not cost the record, so keep it whenever it still fits. */
   function saveBoard(s, f) {
-    if (f.fresh) { go(s); return; }
     const kept = !!Game.replay(s, events, det);
     if (!kept) { ask(t("editAsk"), () => restart(s), () => { f.busy = false; if (form) readEditor(); render(); }); return; }
     stage = s; form = null; note = null; update();
@@ -493,7 +489,7 @@
     if (!b) return;
     const d = b.dataset;
     if (d.a) act[d.a]();
-    else if (d.map) { form.busy = false; readEditor(); form.s.mask = d.map < Game.STAGES.length ? Game.STAGES[d.map].mask : "#".repeat(49); render(); }
+    else if (d.map) { form.busy = false; readEditor(); form.s.mask = MAPS[d.map].mask; render(); }
     else if (d.set) { const s = preset(d.set); if (!Game.sameBoard(s, stage)) saveBoard(s, {}); }
     else if (d.nudge) nudge(+d.nudge);
     else if (d.bomb) push({ t: "bomb", n: +d.bomb });

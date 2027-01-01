@@ -79,7 +79,7 @@ test("the third and fourth Detector needs fit two teams recorded from stage 1", 
 });
 test("keys and average cost for four teams match the players' table", () => {
   for (const [id, keys, cost] of [[3, 4, 2020], [6, 8, 6100], [9, 12, 12150], [12, 16, 21950]]) { assert.equal(G.keysBy(id), keys); assert.ok(Math.abs(G.costTo(id) / cost - 1) < 0.01, `${id}: ${G.costTo(id)}`); }
-  assert.equal(G.keysBy(16), 20); assert.equal(G.costTo(18), null);
+  assert.equal(G.keysBy(16), 20);
 });
 test("what a kept detector is worth follows the goal and the supply", () => {
   const v = (id, goal, c, det = { charges: c, earned: 1, progress: 0 }) => { const f = G.carryValue(G.STAGES[id - 1] || { id, pick: G.PICKS[id - 1] }, { closed: 15, det }, goal); return f(c) - f(c - 1); };
@@ -118,7 +118,7 @@ test("a damaged log keeps its good beginning", () => {
 test("a changed board is told apart from the built-in one, and links cannot hold too many treasures", () => {
   const s = { id: 1, pick: 35, mask: "#".repeat(49), pieces: [[2, 2, 3]] };
   assert.equal(G.builtIn(G.unshare(G.share(s, [])).stage), false); assert.equal(G.builtIn(G.unshare(G.share(st(1), [])).stage), true);
-  assert.equal(G.PICKS.length, 24); assert.deepEqual(G.STAGES.map(q => q.pick), G.PICKS.slice(0, G.STAGES.length)); assert.ok(G.unshare(G.share({ ...s, id: 24 }, []))); assert.equal(G.unshare(G.share({ ...s, id: 25 }, [])), null);
+  assert.equal(G.STAGES.length, 30); assert.deepEqual(G.STAGES.map(q => q.pick), G.PICKS); assert.ok(G.unshare(G.share({ ...s, id: 30 }, []))); assert.equal(G.unshare(G.share({ ...s, id: 31 }, [])), null);
   assert.equal(G.unshare(G.share({ ...s, pieces: [[3, 3, 9]] }, [])), null);
 });
 test("a certain tile gets the full colour despite rounding", () => {

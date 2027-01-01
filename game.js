@@ -21,6 +21,20 @@ const Game = (() => {
     { id: 15, pick: 70, mask: "###.###|#######|#######|###.###|#######|#######|###.###", pieces: [[1, 2, 1], [2, 2, 2], [3, 3, 1]] },
     { id: 16, pick: 100, mask: "..###..|.#####.|#######|#######|#######|.#####.|..###..", pieces: [[1, 2, 3], [1, 4, 1], [3, 3, 1]] },
     { id: 17, pick: 100, mask: "..#####|#######|#######|###.###|#######|#######|#####..", pieces: [[1, 2, 2], [1, 3, 2], [2, 3, 1], [2, 4, 1]] },
+    // Stages 18 to 30 come from tatacalc.shop, which lists them as a Pioneer Server preview. Its first 17 stages match ours.
+    { id: 18, pick: 100, mask: "#######|#######|#######|#######|#######|#######|#######", pieces: [[1, 2, 2], [2, 2, 2], [2, 3, 1], [3, 3, 1]] },
+    { id: 19, pick: 150, mask: "###.###|###.###|#######|..###..|#######|###.###|###.###", pieces: [[1, 2, 3], [1, 4, 1], [3, 3, 1]] },
+    { id: 20, pick: 150, mask: "#######|#######|#######|#######|#######|.#####.|..###..", pieces: [[1, 2, 2], [1, 3, 2], [2, 3, 1], [2, 4, 1]] },
+    { id: 21, pick: 150, mask: "#######|#######|#######|#######|#######|#######|#######", pieces: [[1, 2, 2], [2, 2, 2], [2, 3, 1], [3, 3, 1]] },
+    { id: 22, pick: 200, mask: "#######|.######|.######|.#####.|######.|######.|#######", pieces: [[1, 2, 2], [1, 3, 2], [3, 3, 1]] },
+    { id: 23, pick: 200, mask: ".#####.|#######|#######|#######|#######|#######|.#####.", pieces: [[1, 2, 2], [1, 3, 2], [2, 3, 1], [2, 4, 1]] },
+    { id: 24, pick: 200, mask: "#######|#######|#######|#######|#######|#######|#######", pieces: [[1, 2, 2], [2, 2, 2], [2, 3, 1], [3, 3, 1]] },
+    { id: 25, pick: 300, mask: "..#####|.######|#######|#######|#######|######.|#####..", pieces: [[1, 2, 3], [1, 4, 1], [3, 3, 1]] },
+    { id: 26, pick: 300, mask: "##...##|###.###|#######|#######|#######|#######|#######", pieces: [[1, 2, 2], [1, 3, 2], [2, 3, 1], [2, 4, 1]] },
+    { id: 27, pick: 300, mask: "#######|#######|#######|#######|#######|#######|#######", pieces: [[1, 2, 2], [2, 2, 2], [2, 3, 1], [3, 3, 1]] },
+    { id: 28, pick: 400, mask: "#######|#######|###.###|###.###|###.###|#######|#######", pieces: [[1, 2, 2], [1, 3, 2], [3, 3, 1]] },
+    { id: 29, pick: 400, mask: "#######|#######|#######|.#####.|#######|#######|#######", pieces: [[1, 2, 2], [1, 3, 2], [2, 3, 1], [2, 4, 1]] },
+    { id: 30, pick: 400, mask: "#######|#######|#######|#######|#######|#######|#######", pieces: [[1, 2, 2], [2, 2, 2], [2, 3, 1], [3, 3, 1]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
   /* The treasure sets seen for each built-in stage. The first is the default.
      Stages 2 and 3: the live server, then the Pioneer Server video. Stages 4, 6, 7, 9 and 11: several teams on the live server. */
@@ -28,9 +42,9 @@ const Game = (() => {
   SETS[2].push([[1, 3, 2], [2, 2, 1]]); SETS[3].push([[1, 2, 3], [3, 3, 1]]);
   SETS[4].push([[1, 3, 1], [2, 3, 2]], [[1, 3, 3], [2, 3, 1]]);
   SETS[6].push([[1, 2, 1], [2, 2, 2], [2, 3, 1]]); SETS[7].push([[1, 4, 2], [2, 2, 2]]); SETS[9].push([[1, 3, 2], [2, 3, 1], [2, 4, 1]]);
-  SETS[11].push([[1, 3, 3], [2, 3, 2]]);
-  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 17.
-  const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
+  SETS[11].push([[1, 3, 3], [2, 3, 2]]); SETS[16].push([[1, 2, 2], [1, 3, 2], [3, 3, 1]]);
+  // The event has 30 stages. Costs are checked on the live server up to stage 17.
+  const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200, 300, 300, 300, 400, 400, 400], LAST = PICKS.length;
   // Estimates. The first two come from the Pioneer Server video. The third
   // and fourth fit two live teams recorded from stage 1: 120 fill 120 degrees of 360, and 425 fill 339.75 of 450. The next nine
   // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
@@ -178,12 +192,12 @@ const Game = (() => {
   }
 
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
-     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 18 to 24 use the previous
-     event's treasures on open boards, so they only show roughly what a later stage is worth. */
-  const A = [30.4, 2.46, 3.15, 3.61], B = [34.0, 1.52, 2.30, 2.68], C = [35.1, 1.65, 2.01, 2.27];
+     that 1, 2 and 3 well-timed detectors save there. Simulated. */
+  const FULL = [31.6, 1.37, 1.69, 1.98];   // stages 18, 21, 24, 27 and 30 are the same board
   const TYPICAL = [[6.8, 0.27, 0.41, 0.41], [12.7, 0.83, 1.33, 1.36], [16.6, 0.46, 0.69, 0.77], [17.1, 0.94, 1.4, 1.55], [21, 1.91, 2.56, 2.9], [18.5, 0.69, 1.13, 1.24],
     [19.3, 0.95, 1.46, 1.64], [25.8, 1.96, 2.77, 3.29], [24.1, 2.32, 3.73, 3.96], [22.3, 1.42, 1.79, 2.05], [24, 0.78, 1.41, 1.43], [30.3, 1.41, 2.07, 2.34],
-    [16.2, 0.06, 0.10, 0.11], [17.2, 0.81, 1.48, 1.58], [24.5, 1.63, 2.36, 2.69], [23.0, 1.29, 1.75, 1.95], [28.5, 1.24, 1.72, 2.0], C, A, B, C, A, B, C];
+    [16.2, 0.06, 0.10, 0.11], [17.2, 0.81, 1.48, 1.58], [24.5, 1.63, 2.36, 2.69], [23.0, 1.29, 1.75, 1.95], [28.5, 1.24, 1.72, 2.0],
+    FULL, [24.9, 2.06, 2.57, 2.83], [28.2, 1.14, 1.69, 1.92], FULL, [25.6, 1.86, 2.89, 3.14], [28.6, 1.19, 1.74, 2.0], FULL, [25.8, 2.06, 2.99, 3.24], [28.8, 1.3, 1.91, 2.16], FULL, [26.4, 2.07, 3.08, 3.59], [29.5, 1.53, 2.12, 2.45], FULL];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
   /* About how many Detectors a player has earned when stage id begins, using one in each stage.
      Right for six of the seven stages where one live player's count is known (9 and 12 to 16). For
@@ -196,9 +210,8 @@ const Game = (() => {
   }
   /* A team earns a key at every third stage. Four teams play, each with its own stages. */
   const TEAMS = 4, keysBy = id => Math.floor(id / 3) * TEAMS;
-  /* Average pickaxes for all teams to clear stage id without a Detector. Null past the known boards. */
-  const costTo = id => id > STAGES.length ? null
-    : TEAMS * STAGES.slice(0, id).reduce((a, s, i) => a + (TYPICAL[i][0] + s.pieces.reduce((b, p) => b + p[0] * p[1] * p[2], 0)) / 2 * s.pick, 0);
+  /* Average pickaxes for all teams to clear stage id without a Detector. */
+  const costTo = id => TEAMS * STAGES.slice(0, id).reduce((a, s, i) => a + (TYPICAL[i][0] + s.pieces.reduce((b, p) => b + p[0] * p[1] * p[2], 0)) / 2 * s.pick, 0);
   const gain = (id, k) => k ? TYPICAL[id - 1][Math.min(3, k)] : 0;
 
   /* What carrying j detectors out of this stage is worth, in pickaxes, up to the goal stage.
