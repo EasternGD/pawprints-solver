@@ -194,8 +194,9 @@ test("ui", { skip, concurrency: true }, async t => {
     }),
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
       const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`), asked = []; let yes = false; u.p.on("dialog", d => { asked.push(d.message()); yes ? d.accept() : d.dismiss(); });
-      assert.equal(await set(0).innerText(), "1×2 - 3 個"); await u.stage(4); assert.equal(await set(0).innerText(), "1×2 - 1 個\n1×3 - 2 個\n2×3 - 1 個"); assert.match(await u.text(), /1×3 - 剩 2 個/); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets4.png" }); await u.stage(2); await u.p.waitForSelector(".c.best");
-      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.equal(await set(0).innerText(), "1×2 - 1 個\n2×2 - 2 個");
+      const look = async b => [await b.locator(".tre").evaluateAll(es => es.map(e => [e.getAttribute("aria-label"), e.children.length])), (await b.innerText()).match(/\d+ 個/g)];
+      assert.deepEqual(await look(set(0)), [[["1×2", 2]], ["3 個"]]); await u.stage(4); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["1×3", 3], ["2×3", 6]], ["1 個", "2 個", "1 個"]]); assert.deepEqual(await look(u.p.locator(".pieces")), [[["1×2", 2], ["1×3", 3], ["2×3", 6]], ["1 個", "2 個", "1 個"]]); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets4.png" }); await u.stage(2); await u.p.waitForSelector(".c.best");
+      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["2×2", 4]], ["1 個", "2 個"]]);
       if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets.png" });
       await u.cell(8).click(); await set(1).click(); let s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length, asked.length], [G.SETS[2][1], 1, 0]);
       assert.equal(await set(1).getAttribute("aria-pressed"), "true"); assert.doesNotMatch(await u.p.locator("#stage option:checked").innerText(), /已修改/);
@@ -233,7 +234,7 @@ test("ui", { skip, concurrency: true }, async t => {
       assert.equal(await u.p.locator("#stage option").count(), 24); await u.stage(5); await u.stage(7); assert.match(await u.text(), /第 7 關：選盤面/); assert.equal(await u.p.inputValue("#pick"), "25");
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/fresh.png" });
       await A("cancel").click(); assert.equal((await u.saved()).stage.id, 5, "cancel stays"); await u.stage(7);
-      await u.p.locator('[data-map="0"]').click(); await u.p.locator('[data-inc="0"]').click(); await A("saveStage").click(); await u.p.waitForSelector(".c.best");
+      await u.p.locator('[data-map="0"]').click(); assert.ok(await u.p.locator(".step .tre").evaluateAll(es => es.length === 7 && es.every(e => e.getBoundingClientRect().width > 15)), "shapes are drawn"); await u.p.locator('[data-inc="0"]').click(); await A("saveStage").click(); await u.p.waitForSelector(".c.best");
       let s = await u.saved(); assert.deepEqual([s.stage.id, s.stage.mask, s.stage.pieces], [7, G.STAGES[0].mask, [[1, 2, 1]]]);
       await u.drag(16, 17); await A("next").click(); assert.match(await u.text(), /第 8 關：選盤面/); assert.equal(await u.p.inputValue("#pick"), "25"); await A("cancel").click();
       s = await u.saved(); assert.deepEqual([s.stage.id, s.events.length, s.det.progress], [7, 2, 0]); assert.match(await u.text(), /通關/);

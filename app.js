@@ -17,6 +17,8 @@
   const boardOf = id => id === stage.id ? stage : others[id] ? others[id].stage : Game.STAGES.find(s => s.id === id);
   const stageName = id => { const s = boardOf(id); return id ? t("stage", { n: id }) + (!s ? t("unset") : id <= Game.STAGES.length && !Game.builtIn(s) ? t("changed") : "") : t("custom"); };
   const shape = p => `${p[0]}×${p[1]}`;
+  /* The same treasure drawn as tiles. */
+  const icon = p => `<span class="tre" role="img" aria-label="${shape(p)}" title="${shape(p)}" style="grid-template-columns:repeat(${p[1]},9px)">${"<i></i>".repeat(p[0] * p[1])}</span>`;
 
   /* ---- storage ---- */
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ stage, events, det, from, others, goal, lang, theme })); noStore = false; } catch { noStore = true; } }
@@ -237,7 +239,7 @@
   function sets() {
     const all = Game.SETS[stage.id];
     if (!all || g.won) return "";
-    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard(preset(i), stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => t("setItem", { s: shape(p), n: p[2] })).join("<br>")}</button>`; }).join("")}</div>`;
+    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard(preset(i), stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => `<span>${icon(p)}</span><span>${t("setItem", { n: p[2] })}</span>`).join("")}</button>`; }).join("")}</div>`;
   }
   function wonCard() {
     return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;
@@ -248,7 +250,7 @@
     return `<div class="edit"><h1>${s.id ? t("stage", { n: s.id }) : t("custom")}${lang === "en" ? ": " : "："}${t(form.fresh ? "pickBoard" : "edit")}</h1><p class="small">${t(form.fresh ? "freshHint" : "editHint")}</p>
       <div class="maps">${maps.map(([n, m], i) => `<button data-map="${i}" aria-pressed="${m === s.mask}" class="${m === s.mask ? "on" : ""}"><span class="mini">${[...m].map(c => `<i class="${c === "#" ? "on" : ""}"></i>`).join("")}</span>${n}</button>`).join("")}</div><div class="grid" style="margin-top:10px">${[...s.mask].map((c, x) => `<div class="c v${c === "#" ? 0 : 9}" data-x="${x}"></div>`).join("")}</div>
       ${field("pickCost", "pick", s.pick, 999)}<p style="margin-top:12px"><b>${t("treasures")}</b></p>
-      ${Game.SHAPES.map((q, i) => { const p = s.pieces.find(z => shape(z) === shape(q)); return `<div class="step"><span>${shape(q)}</span><span><button data-dec="${i}" aria-label="${shape(q)} -">−</button><b>${p ? p[2] : 0}</b><button data-inc="${i}" aria-label="${shape(q)} +">+</button></span></div>`; }).join("")}
+      ${Game.SHAPES.map((q, i) => { const p = s.pieces.find(z => shape(z) === shape(q)); return `<div class="step"><span>${icon(q)}${shape(q)}</span><span><button data-dec="${i}" aria-label="${shape(q)} -">−</button><b>${p ? p[2] : 0}</b><button data-inc="${i}" aria-label="${shape(q)} +">+</button></span></div>`; }).join("")}
       ${form.err ? `<p class="note bad">${t(form.err)}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveStage" ${form.busy ? "disabled" : ""}>${t(form.busy ? "checking" : "save")}</button></div></div>`;
   }
   const detForm = () => `<h1>${t("detEdit")}</h1>${field("detCharges", "dc", form.d.charges, 9999)}${field("detEarned", "de", form.d.earned, 9999)}${field("detProgress", "dp", form.d.progress, 359)}
@@ -261,7 +263,7 @@
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
       <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><select id="goal" aria-label="${t("goalLabel")}">${GOALS.map(n => `<option value="${n}" ${n === goal ? "selected" : ""}>${t("goal", { n })}</option>`).join("")}</select></div>
-      ${sets()}<div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}<span class="spent">${t("spent", { n: g.spent })}</span></div>
+      ${sets()}<div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${icon(p)}${t("left", { n: p[2] })}</span>`).join("")}<span class="spent">${t("spent", { n: g.spent })}</span></div>
       <ul class="help">${["hintTap", "hintDrag", matchMedia("(pointer:coarse)").matches ? "hintTouch" : "hintMouse"].map(k => { const [a, b] = t(k).split("|"); return `<li><b>${a}</b>${b}</li>`; }).join("")}</ul>
       <div class="grid ${focusOn()}" id="board">${cells()}</div>
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
