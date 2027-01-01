@@ -129,7 +129,14 @@
     const log = [...events, mate && e.t !== "bomb" && e.t !== "det" ? { ...e, mate } : e];
     if (Game.replay(stage, log, det)) { events = log; note = null; update(); }
   }
-  function undo() { if (!events.length) return; events = events.slice(0, -1); note = null; update(); }
+  /* One step back. Tiles recorded with one tap share a run and go back together. */
+  function undo() {
+    if (!events.length) return;
+    const { run } = events.at(-1);
+    let n = events.length - 1;
+    while (run !== undefined && n && events[n - 1].run === run) n--;
+    events = events.slice(0, n); note = null; update();
+  }
   const stash = () => { others[stage.id] = { stage, events, det, from }; };
   /* Switch stage. Each stage keeps its record. The Detector carries over to later stages, and a
      fix in the stage it came from reaches the next one. */
@@ -220,10 +227,11 @@
   }
   function nextCard() {
     const lines = [], can = g.det.charges > 0 || mate;
-    let head, use = false, extra = "";
+    let head, use = false, all = "", extra = "";
     if (!g.toFind) {
       head = t("digRest", { n: g.buried });
       if (following()) { lines.push(t("digRestCost", { n: finished().spent })); extra = `<div class="row"><button class="primary" data-a="next">${t("nextStage")}</button></div>`; }
+      else extra = digAll();
     }
     else {
       const best = odds && odds.total ? Math.max(...odds.h.map((v, x) => g.cell[x] === 0 ? v : 0)) : null;
@@ -231,7 +239,7 @@
       if (sure()) { if (advice && advice.opts) lines.push(t("estimate", { n: Math.round(plan().plan.mean * stage.pick) })); }
       else if (advised()) {
         const v = plan(), s = Math.round((v.save || 0) * stage.pick), p = v.plan;
-        if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy")); }
+        if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy")); all = digAll(); }
         else if (v.kind === "now") { head = t("useNow"); use = true; }
         else if (v.kind === "wait") lines.push(t("wait", { k: v.rule ? v.k : p.plan[0] }));
         else if (v.kind === "keep") lines.push(v.rule ? t("keepRule") : t("keep", { s, l: Math.round(v.later) }));
@@ -247,8 +255,10 @@
       if (g.buried && focusOn() === "") lines.push(t("keepBuried"));
       if (can && !g.marking) extra = `<div class="row"><button data-a="use" class="${use ? "primary" : ""}">${t(mate ? "usedMate" : "used")}</button></div>` + extra;
     }
-    return `<section class="card next"><p class="small">${t("next")}</p><h2>${head}</h2>${lines.map(l => `<p class="small">${l}</p>`).join("")}${extra}</section>`;
+    return `<section class="card next"><p class="small">${t("next")}</p><h2>${head}</h2>${lines.map(l => `<p class="small">${l}</p>`).join("")}${all}${extra}</section>`;
   }
+  /* Records every ⛏ tile at once. Not while the tiles a bomb opened are still being recorded. */
+  const digAll = () => g.bombs || g.marking ? "" : `<div class="row"><button class="primary" data-a="digAll">${t("digAll", { n: g.buried })}</button></div>`;
   function below() {
     let out = "";
     if (odds && odds.failed) out += `<p class="note bad">${t("tooComplex")}</p>`;
@@ -273,7 +283,7 @@
       if (v !== 2) return [];
       const p = g.pinned && g.pinned.get(x), first = p && !begun.has(p.a);
       if (p) begun.add(p.a);
-      return [{ ...(first ? dug(x) : { t: "dig", i: x }), free: mate, ...(mate && { mate }) }];
+      return [{ ...(first ? dug(x) : { t: "dig", i: x }), free: mate, run: events.length, ...(mate && { mate }) }];
     });
   };
   const finished = () => Game.replay(stage, [...events, ...rest()], det);
@@ -423,6 +433,7 @@
     undo, lang() { lang = lang === "en" ? "zh-Hant" : "en"; save(); render(); },
     theme() { theme = theme === "dark" ? "light" : "dark"; save(); render(); },
     use() { push({ t: "use", n: Math.min(3, g.closed), free: mate }); },
+    digAll() { events = [...events, ...rest()]; note = null; update(); },
     mate() { mate = !mate; render(); },
     flip() { const log = Game.flipBomb(stage, events, det, picked); if (log) { events = log; note = null; update(); } },
     next() { const n = following(); if (n) { events = [...events, ...rest()]; update(); visit(n); } else act.edit(); },

@@ -101,6 +101,21 @@ test("ui", { skip, concurrency: true }, async t => {
       const b = await u.p.locator('[data-a="mate"]').boundingBox(); await u.p.mouse.move(b.x + 9, b.y + 9); await u.p.mouse.down(); await u.p.waitForTimeout(400); await u.p.mouse.up();
       assert.equal(await u.p.locator('[data-a="mate"]').getAttribute("aria-pressed"), "true");
     }),
+    t.test("one tap digs every located tile, and one undo takes it back", async () => {
+      for (const opt of [{}, phone]) {
+        const u = await open(opt), all = u.p.locator('[data-a="digAll"]'), undo = u.p.locator('[data-a="undo"]');
+        const d = { stage: { id: 0, pick: 15, mask: ".......|.#####.|.#####.|.##.##.|.#####.|.#####.|.......".replaceAll("|", ""), pieces: [[1, 3, 2], [2, 2, 1]] }, events: [{ t: "found", i: 16, a: 8, b: 16 }], det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" };
+        await u.seed(d); await all.waitFor(); assert.equal(await all.innerText(), "一鍵挖完 3 格"); await all.click();
+        for (const x of [8, 9, 15, 16]) assert.ok((await u.cls(x)).includes("v3"));
+        assert.match(await u.text(), /已花 60 把/); await u.p.waitForFunction(() => document.querySelector(".next h2").innerText === "用探測器"); assert.equal(await all.count(), 0);
+        await undo.click(); assert.deepEqual((await u.saved()).events, d.events, "back in one step");
+        await all.click(); await u.cell(10).click(); await undo.click(); assert.equal((await u.saved()).events.length, 4, "a later dig goes back alone");
+        await undo.click(); await undo.click(); assert.equal((await u.saved()).events.length, 0);
+        // Every treasure located: the last tiles clear a board that has no next stage.
+        await u.seed({ ...d, events: [...d.events, { t: "found", i: 10, a: 10, b: 12 }, { t: "found", i: 29, a: 29, b: 31 }] }, false);
+        assert.equal(await all.innerText(), "一鍵挖完 7 格"); await all.click(); assert.match(await u.text(), /通關，你花了 150 把/); assert.deepEqual(u.errors, []);
+      }
+    }),
     t.test("the frame follows the next step", async () => {
       const old = await open(); await old.p.evaluate(() => { const d = JSON.parse(localStorage.getItem("pawprints.v1")); d.events = [{ t: "empty", i: 10 }, { t: "empty", i: 24, free: true }]; localStorage.setItem("pawprints.v1", JSON.stringify(d)); });
       await old.p.reload(); await old.p.waitForSelector(".c.best"); assert.equal((await old.saved()).events.length, 2, "older saves still load");
