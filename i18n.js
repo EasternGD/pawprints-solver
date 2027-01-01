@@ -5,7 +5,7 @@ const I18N = {
     next: "下一步", digBest: "選機率最高的格子 ({p}%)", digRest: "寶藏都找到了，再挖掉有 ⛏ 的 {n} 格就通關", digRestCost: "挖完共花 {n} 把。按下一關會自動記成已挖完。", digFirst: "先挖完有 ⛏ 的 {n} 格",
     digFirstWhy: "這些確定是寶藏。先挖掉再用探測器，標記才不會浪費在上面。", useNow: "用探測器", digAll: "一鍵挖完 {n} 格", keepBuried: "有 ⛏ 的確定是寶藏，先留著，炸彈可能免費炸開。",
     wait: "探測器先留著，再找到 {k} 個寶藏後再用", keep: "探測器先留著。這關用只省約 {s} 把，留到後面約省 {l} 把", skip: "這裡用探測器幾乎省不了",
-    estimate: "預估還要 {n} 把", thinking: "探測器建議計算中", planOne: "比不用約省 {s} 把", planMany: "這關建議共用 {n} 次：{w}。約省 {s} 把", keepRule: "探測器先留著，留到後面比較划算", byRule: "擺法還太多，先照一般規則建議。再挖幾格就會精算", uses: "用 {n} 次：{w}", goal: "目標: {n} 關 / {k} 把 / {b} 箱", goalOne: "目標: {n} 關 / {k} 把 / 1 箱", goalLabel: "打算挖到第幾關", goalCost: "4 隊都挖到這關：{k} 把鑰匙，不用探測器共約 {n} 把",
+    estimate: "預估還要 {n} 把", thinking: "探測器建議計算中", planOne: "比不用約省 {s} 把", planMany: "這關建議共用 {n} 次：{w}。約省 {s} 把", keepRule: "探測器先留著，留到後面比較划算", byRule: "擺法還太多，先照一般規則建議。再挖幾格就會精算", uses: "用 {n} 次：{w}", goal: "目標: 第 {n} 關 / {k} 把 / {b} 箱", goalOne: "目標: 第 {n} 關 / {k} 把 / 1 箱", goalLabel: "打算挖到第幾關", goalCost: "4 隊都挖到這關：{k} 把鑰匙，不用探測器共約 {n} 把",
     used: "我用了探測器", usedMate: "隊友用了探測器", compare: "比較探測器的使用時機", never: "都不用", now: "現在用", after: "找到第 {k} 個後", picks: "{n} 把",
     marking: "點出探測器標記的格子，還有 {n} 格", markingHint: "三格可能有兩格在同一個寶藏上。標到已找到的寶藏或之前標過的格子也要點。",
     askBomb: "炸彈炸開幾格？", askBombHint: "沒有炸開就直接挖下一格。忘了選的話，之後點那格也能改。", byHand: "這格記成自己挖的", byBomb: "這格記成炸彈炸開的", toBomb: "改成炸彈炸開的", toHand: "改成自己挖的", flipHint: "炸彈炸開的不算花費，也不算探測器進度。", bombs: "點出炸開的格子，還有 {n} 格", bombsHint: "操作一樣，這些不算花費。",
