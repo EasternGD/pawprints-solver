@@ -229,6 +229,12 @@
   /* This stage with every located tile dug. Those digs are certain, and they fill the Detector. */
   const rest = () => g.cell.flatMap((v, i) => v === 2 ? [{ t: "dig", i, free: mate, ...(mate && { mate }) }] : []);
   const finished = () => Game.replay(stage, [...events, ...rest()], det);
+  /* One tap per treasure set known for this stage. */
+  function sets() {
+    const all = Game.SETS[stage.id];
+    if (!all || g.won) return "";
+    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard({ ...stage, pieces: ps }, stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => t("setItem", { s: shape(p), n: p[2] })).join(lang === "en" ? ", " : "、")}</button>`; }).join("")}</div>`;
+  }
   function wonCard() {
     return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;
   }
@@ -251,7 +257,7 @@
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
       <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><select id="goal" aria-label="${t("goalLabel")}">${GOALS.map(n => `<option value="${n}" ${n === goal ? "selected" : ""}>${t("goal", { n })}</option>`).join("")}</select></div>
-      <div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}<span class="spent">${t("spent", { n: g.spent })}</span></div>
+      ${sets()}<div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${t("left", { s: shape(p), n: p[2] })}</span>`).join("")}<span class="spent">${t("spent", { n: g.spent })}</span></div>
       <ul class="help">${["hintTap", "hintDrag", matchMedia("(pointer:coarse)").matches ? "hintTouch" : "hintMouse"].map(k => { const [a, b] = t(k).split("|"); return `<li><b>${a}</b>${b}</li>`; }).join("")}</ul>
       <div class="grid ${focusOn()}" id="board">${cells()}</div>
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
@@ -271,7 +277,7 @@
   function saveBoard(s, f) {
     if (f.fresh) { go(s); return; }
     const kept = !!Game.replay(s, events, det);
-    if (!kept && !confirm(t("editAsk"))) { f.busy = false; readEditor(); render(); return; }
+    if (!kept && !confirm(t("editAsk"))) { f.busy = false; if (form) readEditor(); render(); return; }
     if (!kept) { restart(s); return; }
     stage = s; form = null; note = null; update();
   }
@@ -315,6 +321,7 @@
     const d = b.dataset;
     if (d.a) act[d.a]();
     else if (d.map) { form.busy = false; readEditor(); form.s.mask = d.map < Game.STAGES.length ? Game.STAGES[d.map].mask : "#".repeat(49); render(); }
+    else if (d.set) { const s = { ...copy(stage), pieces: copy(Game.SETS[stage.id][d.set]) }; if (!Game.sameBoard(s, stage)) saveBoard(s, {}); }
     else if (d.bomb) push({ t: "bomb", n: +d.bomb });
     else if (d.inc || d.dec) {
       form.busy = false; readEditor();

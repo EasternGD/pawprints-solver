@@ -24,7 +24,7 @@ test("ui", { skip, concurrency: true }, async t => {
   const phone = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true };
   await Promise.all([
     t.test("mouse: middle hit, right-click clears a tile, bomb tiles, cancel", async () => {
-      const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best");
+      const u = await open(); await u.stage(2); await u.p.locator('[data-set="1"]').click(); await u.p.waitForSelector(".c.best");
       await u.drag(9, 8, 10);
       assert.deepEqual([await u.cls(8), await u.cls(9), await u.cls(10)].map(c => c[1]), ["v2", "v3", "v2"]);
       await u.cell(30).click({ button: "right" }); assert.equal((await u.saved()).events.length, 1, "an unrecorded tile does nothing");
@@ -192,9 +192,20 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.seed({ stage: G.STAGES[2], events: [], det: { charges: 1, earned: 1, progress: 0 }, goal: 4, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "4");
       await u.p.locator("#goal").selectOption("16"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "16"); assert.deepEqual(u.errors, []);
     }),
+    t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
+      const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`), asked = []; let yes = false; u.p.on("dialog", d => { asked.push(d.message()); yes ? d.accept() : d.dismiss(); });
+      assert.equal(await u.p.locator("[data-set]").count(), 0, "stage 1 has one set"); await u.stage(2); await u.p.waitForSelector(".c.best");
+      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.match(await u.text(), /2×2 2 個/);
+      if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets.png" });
+      await u.cell(8).click(); await set(1).click(); let s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length, asked.length], [G.SETS[2][1], 1, 0]);
+      assert.equal(await set(1).getAttribute("aria-pressed"), "true"); assert.doesNotMatch(await u.p.locator("#stage option:checked").innerText(), /已修改/);
+      await set(0).click(); await u.p.waitForSelector(".c.best"); await u.drag(16, 9); assert.equal((await u.saved()).events.length, 2);
+      await set(1).click(); assert.equal(asked.length, 1); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][0], 2], "refused, nothing changes");
+      yes = true; await set(1).click(); await u.p.waitForSelector(".c.best"); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][1], 0]); assert.deepEqual(u.errors, []);
+    }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
       const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best"); await u.cell(16).click();
-      await u.drag(8, 9); assert.match(await u.text(), /對不上/); assert.equal(await u.p.locator("[data-bomb]").count(), 4);
+      await u.drag(8, 10); assert.match(await u.text(), /對不上/); assert.equal(await u.p.locator("[data-bomb]").count(), 4);
       const v = await open({}, URL0 + "#b=" + G.share(G.STAGES[1], [{ t: "use", n: 3 }, { t: "mark", i: 8 }])); await v.p.waitForSelector(".note");
       assert.match(await v.text(), /已載入/); assert.match(await v.text(), /還有 2 格/);
     }),

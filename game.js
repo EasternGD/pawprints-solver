@@ -5,11 +5,14 @@ const Game = (() => {
   // Pioneer Server footage.
   const STAGES = [
     { id: 1, pick: 15, mask: ".......|...#...|..###..|.#####.|..###..|...#...|.......", pieces: [[1, 2, 3]] },
-    { id: 2, pick: 15, mask: ".......|.#####.|.#####.|.##.##.|.#####.|.#####.|.......", pieces: [[1, 3, 2], [2, 2, 1]] },
+    { id: 2, pick: 15, mask: ".......|.#####.|.#####.|.##.##.|.#####.|.#####.|.......", pieces: [[1, 2, 1], [2, 2, 2]] },
     { id: 3, pick: 15, mask: ".......|..#####|..#####|#######|#####..|#####..|.......", pieces: [[1, 2, 3], [3, 3, 1]] },
     { id: 4, pick: 20, mask: "...#...|..###..|.#####.|#######|#######|#######|.......", pieces: [[1, 2, 1], [1, 3, 2], [2, 3, 1]] },
     { id: 5, pick: 20, mask: "###.###|###.###|###.###|.......|###.###|###.###|###.###", pieces: [[1, 2, 2], [1, 3, 1], [2, 2, 2]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
+  /* The treasure sets seen for a stage, when there is more than one. The first is the default.
+     Stage 2: the live server, then the Pioneer Server video. */
+  const SETS = { 2: [STAGES[1].pieces, [[1, 3, 2], [2, 2, 1]]] };
   // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 5.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
   const DETECTOR_NEED = [150, 240, 360];
@@ -119,9 +122,9 @@ const Game = (() => {
     while (n && !replay(stage, events.slice(0, n), det)) n--;
     return events.slice(0, n);
   }
-  /* Is this exactly the board we ship for its number? Players can change any stage. */
+  /* Is this a board we ship for its number, with any known treasure set? Players can change any stage. */
   const sameBoard = (a, b) => { const key = q => JSON.stringify([q.pick, q.mask, q.pieces.map(String).sort()]); return key(a) === key(b); };
-  const builtIn = s => STAGES.some(q => q.id === s.id && sameBoard(q, s));
+  const builtIn = s => STAGES.some(q => q.id === s.id && (SETS[q.id] || [q.pieces]).some(pieces => sameBoard({ ...q, pieces }, s)));
   const tidy = s => ({ id: s.id, pick: s.pick, mask: s.mask, pieces: s.pieces });
   const query = s => ({ cell: s.cell, rem: s.rem, marks: [...s.marks].filter(x => s.cell[x] === 0) });
 
@@ -129,7 +132,7 @@ const Game = (() => {
      that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 6 to 24 use the previous
      event's treasures on open boards, so they only show roughly what a later stage is worth. */
   const A = [30.4, 2.46, 3.15, 3.61], B = [34.0, 1.52, 2.30, 2.68], C = [35.1, 1.65, 2.01, 2.27];
-  const TYPICAL = [[7.1, 0.29, 0.41, 0.41], [13.0, 0.68, 1.11, 1.13], [19.5, 0.98, 1.28, 1.36], [18.5, 1.03, 1.42, 1.59], [22.8, 1.88, 2.47, 2.81], [23.3, 1.77, 2.22, 2.50],
+  const TYPICAL = [[7.1, 0.29, 0.41, 0.41], [13.3, 0.82, 1.31, 1.33], [19.5, 0.98, 1.28, 1.36], [18.5, 1.03, 1.42, 1.59], [22.8, 1.88, 2.47, 2.81], [23.3, 1.77, 2.22, 2.50],
     [21.7, 0.88, 1.41, 1.47], [26.5, 2.14, 2.92, 3.26], [30.7, 2.18, 3.21, 3.63], [30.9, 2.01, 2.85, 3.35], [31.5, 1.72, 2.82, 3.53], C,
     [30.4, 2.96, 3.19, 3.58], [26.7, 0.69, 1.15, 1.29], [33.4, 1.43, 2.70, 2.82], A, B, C, A, B, C, A, B, C];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
@@ -204,6 +207,6 @@ const Game = (() => {
       return replay(s, events, { charges: 0, earned: 0, progress: 0 }) ? { stage: tidy(s), events } : null;
     } catch { return null; }
   }
-  return { SHAPES, STAGES, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, salvage, builtIn, sameBoard, tidy, query, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
+  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, salvage, builtIn, sameBoard, tidy, query, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
 })();
 if (typeof module !== "undefined") module.exports = Game;

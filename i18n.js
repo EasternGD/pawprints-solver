@@ -1,7 +1,7 @@
 "use strict";
 const I18N = {
   "zh-Hant": {
-    title: "塔塔挖寶求解器（測試版）", stage: "第 {n} 關", custom: "自訂關卡", spent: "已花 {n} 把", left: "{s} 還有 {n} 個",
+    title: "塔塔挖寶求解器（測試版）", stage: "第 {n} 關", custom: "自訂關卡", spent: "已花 {n} 把", left: "{s} 還有 {n} 個", sets: "常用組合", setItem: "{s} {n} 個",
     next: "下一步", digBest: "挖框起來的格子（{p}%）", digRest: "寶藏都找到了，再挖掉有 ⛏ 的 {n} 格就通關", digRestCost: "挖完共花 {n} 把。按下一關會自動記成已挖完。", digFirst: "先挖完有 ⛏ 的 {n} 格",
     digFirstWhy: "這些確定是寶藏。先挖掉再用探測器，標記才不會浪費在上面。", useNow: "用探測器",
     wait: "探測器先留著，再找到 {k} 個寶藏後再用", keep: "探測器先留著。這關用只省約 {s} 把，留到後面約省 {l} 把", skip: "這裡用探測器幾乎省不了",
@@ -16,11 +16,11 @@ const I18N = {
     edit: "修改關卡", editHint: "點格子切換可不可以挖。對得上新盤面的紀錄會留著。", editAsk: "已記錄的格子對不上新的盤面。要清掉這關的紀錄嗎？", pickBoard: "選盤面", freshHint: "這關還沒有資料。選一個最像的盤面，點格子修改，再填寶藏數量。每挖消耗先填舊版活動的數字，請對照遊戲。", full: "整片", unset: "（選盤面）", changed: "（已修改）", pickCost: "每挖消耗", treasures: "寶藏數量", save: "儲存", cancel: "取消", badPick: "每挖消耗要填 1 到 999。", badNone: "至少要有一個寶藏。", badFit: "寶藏放不進這個盤面，請減少寶藏或多開幾格。", badComplex: "這個組合太複雜，算不出機率，請減少寶藏種類。", checking: "檢查中",
     detector: "探測器 {c} 次，下一次 {p}/{n} 把", detEdit: "修正探測器", detCharges: "現在有幾次", detEarned: "總共拿過幾次", detProgress: "目前進度（把）", detBadCount: "次數要填 0 到 9999。", detBad: "進度要填 0 到 {n}。",
     loaded: "已載入隊友的盤面，已挖的格子不算你的花費。", replace: "要用連結裡的盤面，取代你在這關的紀錄嗎？", noStore: "這個瀏覽器不能存檔，關掉或重新整理後紀錄會消失。", recovered: "存檔有損壞，已救回可用的部分，請核對盤面。", lostSave: "存檔損壞，無法讀取，已重新開始。", badLink: "這個盤面連結無法使用。", resetAsk: "確定要清掉這關的紀錄嗎？",
-    source: "第 1 到 5 關的資料來自先鋒服影片，正式服可能不同。第 6 到 24 關請自己選盤面。不同時請按「修改關卡」。探測器進度是推估值。",
+    source: "第 2 關預設用正式服的寶藏，其他前 5 關的資料來自先鋒服影片，正式服可能不同。第 6 到 24 關請自己選盤面。不同時請按「修改關卡」。探測器進度是推估值。",
     credit: "改自 Andy Jiang 的 Treasure Hunt Solver。僅限非商業使用。玩家自製，與遊戲官方無關。", other: "English", dark: "深色", light: "淺色",
   },
   en: {
-    title: "Operation Pawprints Solver (beta)", stage: "Stage {n}", custom: "Custom stage", spent: "{n} pickaxes spent", left: "{s}: {n} left",
+    title: "Operation Pawprints Solver (beta)", stage: "Stage {n}", custom: "Custom stage", spent: "{n} pickaxes spent", left: "{s}: {n} left", sets: "Common sets", setItem: "{s}: {n}",
     next: "Next step", digBest: "Dig a framed tile ({p}%)", digRest: "All treasures found. Dig the {n} tiles with ⛏ to clear", digRestCost: "{n} pickaxes in total. Next stage records them as dug.", digFirst: "Dig the {n} tiles with ⛏ first",
     digFirstWhy: "They are certain treasure. Dig them before using the Detector, so no mark lands on them.", useNow: "Use the Detector",
     wait: "Keep the Detector until you find {k} more", keep: "Keep the Detector. It saves about {s} pickaxes here, but about {l} later", skip: "The Detector saves almost nothing here",
@@ -35,7 +35,7 @@ const I18N = {
     edit: "Edit stage", editHint: "Tap tiles to switch between diggable and blocked. Your record is kept if it still fits the board.", editAsk: "Your record does not fit the new board. Clear this stage?", pickBoard: "Choose the board", freshHint: "There is no data for this stage yet. Pick the closest board, tap tiles to adjust it, then enter the treasures. The cost comes from the previous event, so check it in the game.", full: "Full", unset: " (choose board)", changed: " (changed)", pickCost: "Pickaxes per dig", treasures: "Treasures", save: "Save", cancel: "Cancel", badPick: "Pickaxes per dig must be 1 to 999.", badNone: "Add at least one treasure.", badFit: "The treasures do not fit. Remove some or open more tiles.", badComplex: "This set is too complex to solve. Use fewer kinds of treasure.", checking: "Checking",
     detector: "Detector: {c}. Next at {p}/{n} pickaxes", detEdit: "Correct Detector", detCharges: "Uses you have now", detEarned: "Uses earned in total", detProgress: "Current progress (pickaxes)", detBadCount: "Uses must be 0 to 9999.", detBad: "Progress must be 0 to {n}.",
     loaded: "Loaded your teammate's board. Tiles already dug are not counted as your cost.", replace: "Replace your record of this stage with the board in this link?", noStore: "This browser cannot save. Your record is lost when you close or reload the page.", recovered: "The save was damaged. The usable part is back, so check the board.", lostSave: "The save was damaged and could not be read, so this is a fresh start.", badLink: "This board link does not work.", resetAsk: "Clear everything recorded for this stage?",
-    source: "Stages 1 to 5 come from Pioneer Server footage and may differ on your server. If so, use Edit stage. Choose the boards for stages 6 to 24 yourself. Detector progress is an estimate.",
+    source: "Stage 2 uses the live server's treasures. Stages 1, 3, 4 and 5 come from Pioneer Server footage and may differ on your server. If so, use Edit stage. Choose the boards for stages 6 to 24 yourself. Detector progress is an estimate.",
     credit: "Based on Treasure Hunt Solver by Andy Jiang. Noncommercial use only. Fan-made, not affiliated with the game.", other: "繁體中文", dark: "Dark", light: "Light",
   },
 };

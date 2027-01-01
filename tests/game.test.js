@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict");
 const G = require("../game.js"), D0 = { charges: 0, earned: 0, progress: 0 };
-const st = id => G.STAGES[id - 1];
+const st = id => G.STAGES[id - 1], video2 = { ...st(2), pieces: G.SETS[2][1] };
 
 test("built-in stages are valid", () => G.STAGES.forEach(s => assert.ok(G.validStage(s))));
 test("detector progress reproduces the four recorded stages", () => {
@@ -16,7 +16,7 @@ test("empty digs count double and bomb or teammate digs are free", () => {
   assert.deepEqual([s.spent, s.det.progress, s.bombs], [15, 30, 0]);
 });
 test("a treasure can be found from its middle tile", () => {
-  const s = G.replay(st(2), [{ t: "found", i: 9, a: 8, b: 10 }], D0);
+  const s = G.replay(video2, [{ t: "found", i: 9, a: 8, b: 10 }], D0);
   assert.deepEqual([s.cell[8], s.cell[9], s.cell[10], s.buried], [2, 3, 2, 2]);
 });
 test("a bomb count needs a paid empty dig, and can be skipped", () => {
@@ -102,7 +102,7 @@ test("tile text is readable at every chance in both themes", () => {
   }
 });
 test("clearing a tile removes only what was recorded there", () => {
-  const T = st(2), E = (i, x = {}) => ({ t: "empty", i, ...x }), F = { t: "found", i: 9, a: 8, b: 10 }, D = { t: "dig", i: 8 }, clear = (ev, x) => G.clearTile(T, ev, D0, x);
+  const T = video2, E = (i, x = {}) => ({ t: "empty", i, ...x }), F = { t: "found", i: 9, a: 8, b: 10 }, D = { t: "dig", i: 8 }, clear = (ev, x) => G.clearTile(T, ev, D0, x);
   assert.deepEqual(clear([E(16), F, E(18)], 16), [F, E(18)]);
   assert.deepEqual(clear([E(16), { t: "bomb", n: 1 }, E(18, { free: true }), F], 16), [E(18, { free: true }), F]);
   assert.deepEqual(clear([F, D, E(18)], 8), [F, E(18)], "dug out later goes back to buried");
@@ -112,4 +112,8 @@ test("clearing a tile removes only what was recorded there", () => {
   assert.equal(G.replay(T, clear([...M, E(18)], 8), D0).marking, 1, "the mark can be placed again");
   assert.deepEqual(clear([...M, U, K], 8), [U, M[2], U, K]);
   assert.deepEqual(clear([U, M[1], U, K], 8), [U, K]);
+});
+test("every known treasure set counts as built in", () => {
+  for (const [id, sets] of Object.entries(G.SETS)) for (const pieces of sets) { const s = { ...st(+id), pieces }; assert.ok(G.validStage(s)); assert.ok(G.builtIn(s)); }
+  assert.deepEqual(st(2).pieces, G.SETS[2][0]); assert.ok(!G.builtIn({ ...st(2), pieces: [[1, 2, 3]] }));
 });
