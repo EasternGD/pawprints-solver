@@ -66,8 +66,8 @@ const Game = (() => {
       if (e.t === "use") {
         if (!int(e.n, 1, 3) || s.marking) return null;
         s.marking = e.n; s.justMarked = new Set();
-        const hidden = s.rem.reduce((a, p) => a + p[2], 0), tiles = s.cell.filter(v => v === 2).length + s.rem.reduce((a, p) => a + p[0] * p[1] * p[2], 0);
-        s.uses.push({ cells: [], left: hidden + s.found.filter(c => c.some(x => s.cell[x] === 2)).length, full: Math.min(3, tiles) });
+        const left = s.rem.reduce((a, p) => a + p[2], 0), tiles = s.rem.reduce((a, p) => a + p[0] * p[1] * p[2], 0);
+        s.uses.push({ cells: [], left, full: Math.min(3, tiles), wasted: false });
         if (!e.free) s.det.charges = Math.max(0, s.det.charges - 1);
         continue;
       }
@@ -75,7 +75,7 @@ const Game = (() => {
       const v = s.cell[e.i];
       if (e.t === "mark") {
         if (!s.marking || (v !== 0 && v !== 2) || s.justMarked.has(e.i)) return null;
-        s.marks.add(e.i); s.justMarked.add(e.i); s.uses.at(-1).cells.push(e.i); s.marking--; continue;   // another use may mark the same tile again
+        s.marks.add(e.i); s.justMarked.add(e.i); s.uses.at(-1).cells.push(e.i); if (v === 2) s.uses.at(-1).wasted = true; s.marking--; continue;   // another use may mark the same tile again
       }
       if (e.t === "empty") { if (v !== 0 || s.marks.has(e.i)) return null; s.cell[e.i] = 1; pay(e.free, 2); if (!e.mate) s.askBomb = !e.free; }
       else if (e.t === "found") {
@@ -92,7 +92,8 @@ const Game = (() => {
     }
     s.toFind = s.rem.reduce((a, p) => a + p[2], 0);
     s.buried = s.cell.filter(v => v === 2).length;
-    s.closed = s.buried + s.rem.reduce((a, p) => a + p[0] * p[1] * p[2], 0);
+    s.hidden = s.rem.reduce((a, p) => a + p[0] * p[1] * p[2], 0);
+    s.closed = s.buried + s.hidden;
     s.won = !s.toFind && !s.buried;
     return s;
   }
@@ -130,10 +131,11 @@ const Game = (() => {
   const sameBoard = (a, b) => { const key = q => JSON.stringify([q.pick, q.mask, q.pieces.map(String).sort()]); return key(a) === key(b); };
   const builtIn = s => STAGES.some(q => q.id === s.id && SETS[q.id].some(pieces => sameBoard({ ...q, pieces }, s)));
   const tidy = s => ({ id: s.id, pick: s.pick, mask: s.mask, pieces: s.pieces });
-  /* A detector marks three different treasures. With three or fewer left each of them gets one,
-     and spare marks go to random ones. min waits until every mark of that use is recorded. */
+  /* A detector marks three different treasures among those not found yet. With three or fewer
+     left each of them gets one, and spare marks go to random ones. min waits until every mark of
+     that use is recorded, and is off if one sat on a found treasure, which should not happen. */
   const query = s => ({ cell: s.cell, rem: s.rem, marks: [...s.marks].filter(x => s.cell[x] === 0),
-    groups: s.uses.map(u => ({ cells: u.cells.filter(x => s.cell[x] === 0), min: u.left <= 3 && u.cells.length === u.full ? 1 : 0, max: Math.max(1, 4 - u.left) })) });
+    groups: s.uses.map(u => ({ cells: u.cells.filter(x => s.cell[x] === 0), min: u.left <= 3 && u.cells.length === u.full && !u.wasted ? 1 : 0, max: Math.max(1, 4 - u.left) })) });
 
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
      that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 7 to 24 use the previous

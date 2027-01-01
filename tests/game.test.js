@@ -61,7 +61,8 @@ test("boards too rich to simulate: k uses start once 3k treasures are left", () 
 test("each detector use knows how many marks one treasure can hold", () => {
   const F = { t: "found", i: 24, a: 24, b: 25 }, use = (n, ...xs) => [{ t: "use", n }, ...xs.map(i => ({ t: "mark", i }))], g = ev => { const s = G.replay(st(1), ev, D0); assert.ok(s); return G.query(s).groups.map(u => [u.cells.length, u.min, u.max]); };
   assert.deepEqual(g(use(3, 10, 16, 32)), [[3, 1, 1]]); assert.deepEqual(g(use(3, 10, 16)), [[2, 0, 1]], "still marking");
-  assert.deepEqual(g([F, ...use(3, 25, 10, 32)]), [[2, 1, 1]], "a buried treasure takes one mark"); assert.deepEqual(g([F, { t: "dig", i: 25 }, ...use(3, 10, 17, 32)]), [[3, 1, 2]], "two left share three");
+  for (const pre of [[F], [F, { t: "dig", i: 25 }]]) assert.deepEqual(g([...pre, ...use(3, 10, 17, 32)]), [[3, 1, 2]], "two left share three, dug out or not");
+  assert.deepEqual(g([F, ...use(3, 25, 10, 32)]), [[2, 0, 2]], "a mark on a found treasure still records");
 });
 test("correcting the detector changes nothing else", () => {
   const ev = [{ t: "found", i: 24, a: 24, b: 25 }, { t: "empty", i: 10 }], a = G.replay(st(1), ev, D0), b = G.replay(st(1), [...ev, { t: "det", charges: 3, earned: 0, progress: 10 }], D0);

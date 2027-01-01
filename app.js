@@ -184,7 +184,7 @@
   function focusOn() {
     if (!g.toFind) return "buried";
     if (!advised() || sure() || plan().kind !== "now") return "";
-    return g.buried ? "buried" : "none";
+    return "none";
   }
   function nextCard() {
     const lines = [], can = g.det.charges > 0 || mate;
@@ -199,8 +199,7 @@
       if (sure()) { if (advice && advice.opts) lines.push(t("estimate", { n: Math.round(plan().plan.mean * stage.pick) })); }
       else if (advised()) {
         const v = plan(), s = Math.round((v.save || 0) * stage.pick), p = v.plan;
-        if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy")); }
-        else if (v.kind === "now") { head = t("useNow"); use = true; }
+        if (v.kind === "now") { head = t("useNow"); use = true; }
         else if (v.kind === "wait") lines.push(t("wait", { k: v.rule ? v.k : p.plan[0] }));
         else if (v.kind === "keep") lines.push(v.rule ? t("keepRule") : t("keep", { s, l: Math.round(v.later) }));
         else if (v.kind === "skip") lines.push(t("skip"));
@@ -291,7 +290,7 @@
   const act = {
     undo, lang() { lang = lang === "en" ? "zh-Hant" : "en"; save(); render(); },
     theme() { theme = theme === "dark" ? "light" : "dark"; save(); render(); },
-    use() { push({ t: "use", n: Math.min(3, g.closed), free: mate }); },
+    use() { push({ t: "use", n: Math.min(3, g.hidden || g.closed), free: mate }); },
     mate() { mate = !mate; render(); },
     next() { const n = following(); if (n) { events = [...events, ...rest()]; update(); visit(n); } else act.edit(); },
     reset() {
