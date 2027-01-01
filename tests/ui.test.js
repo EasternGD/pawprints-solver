@@ -208,8 +208,20 @@ test("ui", { skip, concurrency: true }, async t => {
       // The board from a player's screenshot: one 2x2 left, and tile 32 is in every layout.
       const events = [{ t: "found", i: 16, a: 16, b: 9 }, { t: "found", i: 18, a: 10, b: 18 }, { t: "empty", i: 19 }, { t: "empty", i: 30 }];
       const u = await open(); await u.seed({ stage: G.STAGES[1], events, det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" }); await u.p.waitForFunction(() => /預估還要/.test(document.querySelector(".next").innerText));
-      const s = await u.p.locator(".next").innerText(); assert.match(s, /100%/); assert.match(s, /我用了探測器/); assert.doesNotMatch(s, /省|先留著|比較|計算中/); assert.ok((await u.cls(32)).includes("best"));
+      const s = await u.p.locator(".next").innerText(); assert.match(s, /100%/); assert.match(s, /我用了探測器/); assert.doesNotMatch(s, /省|探測器先留著|比較|計算中/); assert.ok((await u.cls(32)).includes("best"));
       assert.equal(await u.p.locator("#board").getAttribute("class"), "grid "); assert.deepEqual(u.errors, []);
+    }),
+    t.test("treasures pinned down by marks are kept for last, and one tap records them", async () => {
+      const F = (i, a, b) => [{ t: "found", i, a, b }, ...G.rect(a, b).cells.filter(x => x !== i).map(x => ({ t: "dig", i: x }))], mk = i => ({ t: "mark", i });
+      const events = [...F(24, 10, 26), ...F(29, 29, 43), { t: "use", n: 3 }, ...[0, 15, 22].map(mk), { t: "empty", i: 32 }], seed = events => ({ stage: G.STAGES[10], events, det: { charges: 1, earned: 7, progress: 535 }, lang: "zh-Hant" });
+      const u = await open(); await u.seed(seed(events)); await u.p.waitForSelector(".c.v2"); assert.match(await u.text(), /炸彈可能免費炸開/); assert.match(await u.text(), /剩 1/);
+      for (const x of [0, 7, 14, 8, 15, 22]) assert.ok((await u.cls(x)).includes("v2")); assert.ok((await u.cls(23)).includes("best"));
+      await u.cell(7).click(); assert.deepEqual((await u.saved()).events.at(-1), { t: "found", i: 7, a: 0, b: 14, free: false }); await u.p.waitForSelector('[data-x="15"].v2');
+      await u.drag(22, 8); assert.deepEqual((await u.saved()).events.at(-1), { t: "found", i: 22, a: 8, b: 22, free: false }, "dragging works too");
+      // Every treasure pinned down: going on digs the nine tiles left.
+      const all = { ...seed([...events.slice(0, -1), { t: "use", n: 3 }, ...[39, 40, 41].map(mk)]), det: { charges: 2, earned: 7, progress: 535 } };
+      await u.seed(all, false); await u.p.waitForFunction(() => /再挖掉有 ⛏ 的 9 格/.test(document.body.innerText)); await u.p.locator('[data-a="next"]').click(); await u.p.locator('[data-a="cancel"]').click(); assert.match(await u.text(), /通關，你花了 735 把/);
+      assert.deepEqual(u.errors, []);
     }),
     t.test("a dug tile can be changed to a bomb's afterwards", async () => {
       const u = await open({ ...phone, locale: "zh-TW" }), card = u.p.locator('[data-a="flip"]'); await u.seed({ stage: G.STAGES[6], events: [{ t: "empty", i: 16 }, { t: "found", i: 24, a: 22, b: 24 }], det: D0, lang: "zh-Hant" });

@@ -57,6 +57,13 @@ test("advice on stage 5: one use waits, two are split, and both match an indepen
   assert.deepEqual([one.kind, one.plan.plan], ["wait", [3]]); assert.ok(Math.abs(one.save * 20 - 39) < 10, `saves ${(one.save * 20).toFixed(0)}`);
   assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(Math.abs(two.plan.mean - 15.4) < 0.4, `${two.plan.mean.toFixed(2)} digs`);
 });
+test("a treasure in the same place in every layout counts as located, a certain tile alone does not", () => {
+  const at = (id, ev) => { const query = Game.query(Game.replay(Game.STAGES[id - 1], ev, D0)), h = S.heat(query); return { h, ...S.settle(query, h) }; };
+  const F = (i, a, b) => ({ t: "found", i, a, b }), marked = at(11, [F(24, 10, 26), F(29, 29, 43), { t: "use", n: 3 }, ...[0, 15, 22].map(i => ({ t: "mark", i }))]);
+  assert.deepEqual(marked.placed, [[0, 14], [8, 22]]); assert.deepEqual(marked.q.rem, [[1, 3, 1], [3, 3, 0]]); assert.deepEqual(marked.q.marks, []);
+  assert.equal(S.heat(marked.q).total, marked.h.total); S.heat(marked.q).h.forEach((v, x) => { if (marked.q.cell[x] === 0) assert.ok(Math.abs(v - marked.h.h[x]) < 1e-9); });
+  const middle = at(11, []); assert.ok(middle.h.h[24] > 1 - 1e-9); assert.deepEqual(middle.placed, [], "the middle of stage 11 still tells which treasure it is");
+});
 test("plans never use more detectors than allowed", () => {
   for (const T of [1, 2, 3, 7]) for (const c of [0, 1, 2, 3]) for (const p of S.plans(T, c)) { assert.ok(p.length <= c); assert.ok(p.every((k, i) => k >= 0 && k < T && (!i || k >= p[i - 1])), JSON.stringify([T, c, p])); }
 });

@@ -89,6 +89,23 @@ function createSolver() {
     return { total, h };
   }
 
+  /* Treasures that sit in the same place in every layout. Digging them tells nothing new, so they
+     count as located: the player keeps them for last, where a bomb may open them for free.
+     Returns their corners and the query with them buried. ht is heat(q). */
+  function settle(q, ht) {
+    const placed = [], sure = x => q.cell[x] === 0 && ht.h[x] > 1 - 1e-9;
+    if (ht.total) for (const [a, b] of q.rem) for (const [ph, pw] of a === b ? [[a, b]] : [[a, b], [b, a]])
+      for (let r = 0; r + ph <= N; r++) for (let c = 0; c + pw <= N; c++) {
+        const cs = [];
+        for (let i = 0; i < ph; i++) for (let j = 0; j < pw; j++) cs.push((r + i) * N + c + j);
+        if (!q.rem.some(t => t[0] === a && t[1] === b && t[2]) || !cs.every(sure)) continue;
+        const next = { cell: Array.from(q.cell, (v, x) => cs.includes(x) ? 2 : v), rem: q.rem.map(t => t[0] === a && t[1] === b ? [a, b, t[2] - 1] : t), marks: q.marks.filter(x => !cs.includes(x)) };
+        const same = heat(next);
+        if (same && same.total === ht.total) { q = next; placed.push([cs[0], cs[cs.length - 1]]); }
+      }
+    return { placed, q };
+  }
+
   /* List every layout of the unlocated treasures. L holds T placement ids per layout.
      Marked cells are filled first: each needs exactly one treasure, so every layout comes up
      once and the search never walks boards that miss a mark. Null when it is too much work. */
@@ -188,6 +205,10 @@ function createSolver() {
       if (S !== e.all) {
         const c = new Int32Array(pl.length);
         for (let i = 0; i < n; i++) for (let o = S[i] * T, j = 0; j < T; j++) c[L[o + j]]++;
+        // Certain in every layout left: located, and kept for last like in settle().
+        let more = false;
+        for (let p = 0; p < pl.length; p++) if (c[p] === n && cell[pl[p][0]] === 0) { for (const x of pl[p]) cell[x] = 2; found++; more = true; }
+        if (more) continue;
         h = new Float64Array(M);
         for (let p = 0; p < pl.length; p++) if (c[p]) for (const x of pl[p]) h[x] += c[p] / n;
       }
@@ -252,6 +273,6 @@ function createSolver() {
     };
   }
 
-  return { heat, enumerate, simulate, plans, advisor, ENUM_LIMIT };
+  return { heat, settle, enumerate, simulate, plans, advisor, ENUM_LIMIT };
 }
 if (typeof module !== "undefined") module.exports = { createSolver };

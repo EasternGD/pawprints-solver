@@ -3,7 +3,7 @@ const I18N = {
   "zh-Hant": {
     title: "塔塔挖寶求解器（測試版）", stage: "第 {n} 關", custom: "自訂關卡", spent: "已花 {n} 把", left: "剩 {n}", allFound: "✓ 找齊", sets: "常用組合", setItem: "{n} 個",
     next: "下一步", digBest: "挖框起來的格子（{p}%）", digRest: "寶藏都找到了，再挖掉有 ⛏ 的 {n} 格就通關", digRestCost: "挖完共花 {n} 把。按下一關會自動記成已挖完。", digFirst: "先挖完有 ⛏ 的 {n} 格",
-    digFirstWhy: "這些確定是寶藏。先挖掉再用探測器，標記才不會浪費在上面。", useNow: "用探測器",
+    digFirstWhy: "這些確定是寶藏。先挖掉再用探測器，標記才不會浪費在上面。", useNow: "用探測器", keepBuried: "有 ⛏ 的確定是寶藏，先留著，炸彈可能免費炸開。",
     wait: "探測器先留著，再找到 {k} 個寶藏後再用", keep: "探測器先留著。這關用只省約 {s} 把，留到後面約省 {l} 把", skip: "這裡用探測器幾乎省不了",
     estimate: "預估還要 {n} 把", thinking: "探測器建議計算中", planOne: "比不用約省 {s} 把", planMany: "這關建議共用 {n} 次：{w}。約省 {s} 把", keepRule: "探測器先留著，留到後面比較划算", byRule: "擺法還太多，先照一般規則建議。再挖幾格就會精算", uses: "用 {n} 次：{w}", goal: "打算挖到第 {n} 關", goalLabel: "打算挖到第幾關",
     used: "我用了探測器", usedMate: "隊友用了探測器", compare: "比較探測器的使用時機", never: "都不用", now: "現在用", after: "找到第 {k} 個後", picks: "{n} 把",
@@ -22,7 +22,7 @@ const I18N = {
   en: {
     title: "Operation Pawprints Solver (beta)", stage: "Stage {n}", custom: "Custom stage", spent: "{n} pickaxes spent", left: "{n} left", allFound: "✓ found", sets: "Common sets", setItem: "× {n}",
     next: "Next step", digBest: "Dig a framed tile ({p}%)", digRest: "All treasures found. Dig the {n} tiles with ⛏ to clear", digRestCost: "{n} pickaxes in total. Next stage records them as dug.", digFirst: "Dig the {n} tiles with ⛏ first",
-    digFirstWhy: "They are certain treasure. Dig them before using the Detector, so no mark lands on them.", useNow: "Use the Detector",
+    digFirstWhy: "They are certain treasure. Dig them before using the Detector, so no mark lands on them.", useNow: "Use the Detector", keepBuried: "Tiles with ⛏ are certain treasure. Leave them for now, a bomb may open them for free.",
     wait: "Keep the Detector until you find {k} more", keep: "Keep the Detector. It saves about {s} pickaxes here, but about {l} later", skip: "The Detector saves almost nothing here",
     estimate: "About {n} pickaxes to go", thinking: "Working out Detector advice", planOne: "Saves about {s} pickaxes", planMany: "Best to use {n} here: {w}. Saves about {s} pickaxes", keepRule: "Keep the Detector. It is worth more later", byRule: "Too many layouts to calculate yet, so this follows a general rule. Dig a few tiles for exact advice", uses: "{n}: {w}", goal: "Goal: stage {n}", goalLabel: "The stage you plan to reach",
     used: "I used the Detector", usedMate: "Teammate used the Detector", compare: "Compare Detector timings", never: "Never", now: "Now", after: "After treasure {k}", picks: "{n}",

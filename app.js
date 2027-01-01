@@ -58,9 +58,10 @@
       job = id;                                                  // also stops the advice for the board before
       if (!q) return;
       const h = S.heat(q);
-      postMessage({ id, odds: h || { failed: true } });
+      const now = h && S.settle(q, h);
+      postMessage({ id, odds: h ? { ...h, placed: now.placed } : { failed: true } });
       if (!h || known) return;
-      const a = S.advisor(q, h, uses);
+      const a = S.advisor(now.q, now.placed.length ? S.heat(now.q) : h, uses);
       if (!a) { postMessage({ id, advice: { rule: h.total > 1 }, done: true }); return; }
       const t0 = performance.now();
       let told = false;                                          // a slow phone gets the general rule while it waits
@@ -166,6 +167,19 @@
   }
   function start(s, d) { stage = copy(s); events = []; det = d; note = null; form = null; mate = false; update(); }
 
+  /* Treasures the odds have pinned down count as located. The record stays as the player made it. */
+  function settle() {
+    if (g.pinned || !odds || !odds.placed) return;
+    g.pinned = new Map();
+    for (const [a, b] of odds.placed) {
+      const { cells, size } = Game.rect(a, b);
+      for (const x of cells) { g.cell[x] = 2; g.pinned.set(x, { a, b }); }
+      g.rem.find(p => p[0] === size[0] && p[1] === size[1])[2]--;
+      g.found.push(cells); g.toFind--; g.buried += cells.length;
+    }
+  }
+  const dug = x => g.pinned && g.pinned.has(x) ? { t: "found", i: x, ...g.pinned.get(x) } : { t: "dig", i: x };
+
   /* ---- views ---- */
   function cells() {
     const top = odds && odds.h ? Math.max(...odds.h.map((v, x) => g.cell[x] === 0 ? v : 0)) : 0;
@@ -230,6 +244,7 @@
         }
       }
       else if (odds && odds.total) lines.push(t("thinking"));
+      if (g.buried && focusOn() === "") lines.push(t("keepBuried"));
       if (can && !g.marking) extra = `<div class="row"><button data-a="use" class="${use ? "primary" : ""}">${t(mate ? "usedMate" : "used")}</button></div>` + extra;
     }
     return `<section class="card next"><p class="small">${t("next")}</p><h2>${head}</h2>${lines.map(l => `<p class="small">${l}</p>`).join("")}${extra}</section>`;
@@ -252,7 +267,15 @@
   }
   const following = () => stage.id && stage.id < Game.LAST ? stage.id + 1 : 0;
   /* This stage with every located tile dug. Those digs are certain, and they fill the Detector. */
-  const rest = () => g.cell.flatMap((v, i) => v === 2 ? [{ t: "dig", i, free: mate, ...(mate && { mate }) }] : []);
+  const rest = () => {
+    const begun = new Set();                                     // a pinned treasure is found at its first tile, then dug
+    return g.cell.flatMap((v, x) => {
+      if (v !== 2) return [];
+      const p = g.pinned && g.pinned.get(x), first = p && !begun.has(p.a);
+      if (p) begun.add(p.a);
+      return [{ ...(first ? dug(x) : { t: "dig", i: x }), free: mate, ...(mate && { mate }) }];
+    });
+  };
   const finished = () => Game.replay(stage, [...events, ...rest()], det);
   /* One tap per treasure set known for this stage. It brings back the whole built-in board, so it also undoes any edit. */
   const preset = i => ({ ...copy(Game.STAGES.find(s => s.id === stage.id)), pieces: copy(Game.SETS[stage.id][i]) });
@@ -282,6 +305,7 @@
     document.documentElement.dataset.theme = theme;
     document.title = t("title");
     if (form) { app.innerHTML = form.s ? editor() : detForm(); return; }
+    settle();
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
       <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><select id="goal" aria-label="${t("goalLabel")}">${GOALS.map(n => `<option value="${n}" ${n === goal ? "selected" : ""}>${t("goal", { n })}</option>`).join("")}</select></div>
@@ -380,7 +404,7 @@
   function tap(x) {
     const v = g.cell[x], free = mate || g.bombs > 0;
     if (g.marking) { if (v === 0 || v === 2) push({ t: "mark", i: x }); }
-    else if (v === 2) push({ t: "dig", i: x, free });
+    else if (v === 2) push({ ...dug(x), free });
     else if (v === 0 && g.marks.has(x)) { note = { k: "markedNotEmpty", bad: true }; render(); }
     else if (v === 0) push({ t: "empty", i: x, free });
     else if (Game.opener(events, x)) { picked = x === picked ? null : x; render(); }
@@ -420,7 +444,7 @@
     const d = drag, x = cellAt(e);
     cancelDrag();
     if (e.button || x === null || g.cell[x] === 9) return;       // let go off the board: changed their mind
-    if (d.a === undefined) { if (x === d.x && (e.pointerType === "mouse" || e.timeStamp - d.t <= LONG_PRESS)) tap(x); }
+    if (d.a === undefined) { if (g.pinned && g.pinned.has(d.x)) tap(d.x); else if (x === d.x && (e.pointerType === "mouse" || e.timeStamp - d.t <= LONG_PRESS)) tap(x); }
     else if (Game.fits(g, d.a, d.b)) push({ t: "found", i: d.x, a: d.a, b: d.b, free: mate || g.bombs > 0 });
     else { note = { k: "badShape", bad: true }; render(); }
   });
