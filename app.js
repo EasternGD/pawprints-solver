@@ -1,8 +1,8 @@
 "use strict";
 (() => {
-  // Every third stage gives a key. Stage 16 has a big prize of its own.
-  const GOALS = [3, 6, 9, 12, 15, 16, 18, 21, 24];
-  /* Older saves and links hold goals that are no longer offered, 4, 8 and 20. Take the nearest. */
+  // Every third stage gives a key.
+  const GOALS = [3, 6, 9, 12, 15, 18, 21, 24];
+  /* Older saves and links hold goals that are no longer offered, 4, 8, 16 and 20. Take the nearest. */
   const goalOf = v => Number.isInteger(v) && v > 0 ? GOALS.reduce((a, n) => Math.abs(n - v) < Math.abs(a - v) ? n : a) : goal;
   const KEY = "pawprints.v1", D0 = { charges: 0, earned: 0, progress: 0 }, app = document.getElementById("app");
   const copy = o => JSON.parse(JSON.stringify(o));

@@ -225,7 +225,7 @@ test("ui", { skip, concurrency: true }, async t => {
     }),
     t.test("one link moves every stage, the cost and the Detector to another device", async () => {
       const u = await open(), rec = (n, events) => ({ stage: G.STAGES[n], events, det: { charges: 2, earned: 6, progress: 165 } });
-      await u.seed({ ...rec(1, [{ t: "empty", i: 8 }, { t: "empty", i: 9 }]), others: { 1: rec(0, [{ t: "empty", i: 10 }]) }, goal: 16, lang: "zh-Hant" });
+      await u.seed({ ...rec(1, [{ t: "empty", i: 8 }, { t: "empty", i: 9 }]), others: { 1: rec(0, [{ t: "empty", i: 10 }]) }, goal: 15, lang: "zh-Hant" });
       await u.p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async v => { window.copied = v; } } }); }); await u.p.locator('[data-a="move"]').click(); await u.p.waitForFunction(() => window.copied);
       const url = await u.p.evaluate(() => copied), want = await u.saved(), same = async q => { const s = await q.saved(); for (const k of ["stage", "events", "det", "others", "goal"]) assert.deepEqual(s[k], want[k], k); };
       const v = await open(phone, url); await v.calm(); assert.match(await v.text(), /已載入另一台裝置的全部紀錄/); assert.match(await v.text(), /已花 30 把/); await same(v); assert.ok(!v.p.url().includes("#"));
@@ -245,7 +245,7 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.waitForFunction(() => /這關建議共用 2 次/.test(document.body.innerText), null, { timeout: 15000 }); await u.p.locator("summary").click(); assert.match(await u.text(), /用 1 次：找到第 \d 個後[\s\S]*用 2 次：/);
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/many.png" });
       await u.seed({ stage: G.STAGES[2], events: [], det: { charges: 1, earned: 1, progress: 0 }, goal: 3, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "3"); assert.match(await u.text(), /4 把鑰匙，不用探測器共約 2,010 把/); await u.seed({ stage: G.STAGES[2], events: [], det: D0, goal: 20, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "21", "an old goal moves to the nearest"); assert.match(await u.text(), /28 把鑰匙\n/);
-      await u.p.locator("#goal").selectOption("16"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "16"); assert.deepEqual(u.errors, []);
+      await u.p.locator("#goal").selectOption("15"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "15"); assert.deepEqual(u.errors, []);
     }),
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
       const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`);
