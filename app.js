@@ -241,9 +241,11 @@
   /* One tap per treasure set known for this stage. It brings back the whole built-in board, so it also undoes any edit. */
   const preset = i => ({ ...copy(Game.STAGES.find(s => s.id === stage.id)), pieces: copy(Game.SETS[stage.id][i]) });
   function sets() {
-    const all = Game.SETS[stage.id];
-    if (!all || g.won) return "";
-    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard(preset(i), stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => `<span>${icon(p)}</span><span>${t("setItem", { n: p[2] })}</span>`).join("")}</button>`; }).join("")}</div>`;
+    const all = Game.SETS[stage.id] || [], on = all.findIndex((_, i) => Game.sameBoard(preset(i), stage));
+    // The set in play counts down. A board that matches no known set shows its own count beside them.
+    const live = p => { const n = g.rem.find(r => shape(r) === shape(p))[2]; return n ? `<span class="n"><b>${t("left", { n })}</b> / ${p[2]}</span>` : `<span class="n done">${t("allFound")}</span>`; };
+    const row = (ps, text) => ps.map(p => `<span>${icon(p)}</span>${text(p)}`).join("");
+    return `<div class="sets">${all.length ? `<span class="small">${t("sets")}</span>` : ""}${all.map((ps, i) => `<button data-set="${i}" class="set ${i === on ? "on" : ""}" aria-pressed="${i === on}">${row(ps, i === on ? live : p => `<span>${t("setItem", { n: p[2] })}</span>`)}</button>`).join("")}${on < 0 ? `<div class="set own">${row(stage.pieces, live)}</div>` : ""}<span class="spent">${t("spent", { n: g.spent })}</span></div>`;
   }
   function wonCard() {
     return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;
@@ -267,7 +269,7 @@
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
       <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><select id="goal" aria-label="${t("goalLabel")}">${GOALS.map(n => `<option value="${n}" ${n === goal ? "selected" : ""}>${t("goal", { n })}</option>`).join("")}</select></div>
-      ${sets()}<div class="pieces">${g.rem.map(p => `<span class="${p[2] ? "" : "done"}">${icon(p)}${t("left", { n: p[2] })}</span>`).join("")}<span class="spent">${t("spent", { n: g.spent })}</span></div>
+      ${sets()}
       <ul class="help">${["hintTap", "hintDrag", matchMedia("(pointer:coarse)").matches ? "hintTouch" : "hintMouse"].map(k => { const [a, b] = t(k).split("|"); return `<li><b>${a}</b>${b}</li>`; }).join("")}</ul>
       <div class="grid ${focusOn()}" id="board">${cells()}</div>
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}

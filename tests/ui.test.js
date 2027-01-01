@@ -193,9 +193,9 @@ test("ui", { skip, concurrency: true }, async t => {
     }),
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
       const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`), asked = []; let yes = false; u.p.on("dialog", d => { asked.push(d.message()); yes ? d.accept() : d.dismiss(); });
-      const look = async b => [await b.locator(".tre").evaluateAll(es => es.map(e => [e.getAttribute("aria-label"), e.children.length])), (await b.innerText()).match(/\d+ 個/g)];
-      assert.deepEqual(await look(set(0)), [[["1×2", 2]], ["3 個"]]); await u.stage(4); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["1×3", 3], ["2×3", 6]], ["1 個", "2 個", "1 個"]]); assert.deepEqual(await look(u.p.locator(".pieces")), [[["1×2", 2], ["1×3", 3], ["2×3", 6]], ["1 個", "2 個", "1 個"]]); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets4.png" }); await u.stage(2); await u.p.waitForSelector(".c.best");
-      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["2×2", 4]], ["1 個", "2 個"]]);
+      const look = async b => [await b.locator(".tre").evaluateAll(es => es.map(e => [e.getAttribute("aria-label"), e.children.length])), (await b.innerText()).match(/剩 \d+ \/ \d+|\d+ 個|✓ 找齊/g)];
+      assert.deepEqual(await look(set(0)), [[["1×2", 2]], ["剩 3 / 3"]]); await u.stage(4); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["1×3", 3], ["2×3", 6]], ["剩 1 / 1", "剩 2 / 2", "剩 1 / 1"]]); await u.drag(17, 24, 31); assert.deepEqual((await look(set(0)))[1], ["剩 1 / 1", "剩 1 / 2", "剩 1 / 1"]); await u.p.locator('[data-a="undo"]').click(); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets4.png" }); await u.stage(2); await u.p.waitForSelector(".c.best");
+      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["2×2", 4]], ["剩 1 / 1", "剩 2 / 2"]]); assert.deepEqual((await look(set(1)))[1], ["2 個", "1 個"]);
       if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets.png" });
       await u.cell(8).click(); await set(1).click(); let s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length, asked.length], [G.SETS[2][1], 1, 0]);
       assert.equal(await set(1).getAttribute("aria-pressed"), "true"); assert.doesNotMatch(await u.p.locator("#stage option:checked").innerText(), /已修改/);
@@ -220,7 +220,8 @@ test("ui", { skip, concurrency: true }, async t => {
     }),
     t.test("a known set brings back an edited stage", async () => {
       const u = await open(), set = u.p.locator('[data-set="0"]'); await u.seed({ stage: { id: 6, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 1], [1, 3, 1], [1, 4, 1]] }, events: [], det: D0, lang: "zh-Hant" });
-      assert.match(await u.p.locator("#stage option:checked").innerText(), /已修改/); assert.equal(await set.getAttribute("aria-pressed"), "false");
+      assert.match(await u.p.locator("#stage option:checked").innerText(), /已修改/); assert.equal(await set.getAttribute("aria-pressed"), "false"); assert.match(await u.p.locator(".own").innerText(), /剩 1 \/ 1/);
+      await u.drag(0, 1); assert.match(await u.p.locator(".own").innerText(), /✓ 找齊/); await u.p.locator('[data-a="undo"]').click();
       await set.click(); await u.p.waitForSelector(".c.best"); assert.deepEqual((await u.saved()).stage, G.STAGES[5]); assert.equal(await u.p.locator("#stage option:checked").innerText(), "第 6 關"); assert.equal(await set.getAttribute("aria-pressed"), "true"); assert.deepEqual(u.errors, []);
     }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
