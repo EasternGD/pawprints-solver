@@ -24,6 +24,10 @@ test("opening odds match the independent Python enumeration", () => {
   assert.equal(pct(S.heat(video3), 3 * 7 + 2), 81);
   assert.deepEqual([9, 16, 23, 24, 35].map(x => pct(S.heat(q(3)), x)), [36, 42, 71, 70, 47]);
   assert.equal(pct(S.heat(q(4)), 2 * 7 + 3), 65);
+  const other6 = S.heat(Game.query(Game.replay({ ...Game.STAGES[5], pieces: Game.SETS[6][1] }, [], D0)));
+  const other7 = S.heat(Game.query(Game.replay({ ...Game.STAGES[6], pieces: Game.SETS[7][1] }, [], D0)));
+  assert.equal(other7.total, 13798); assert.deepEqual([0, 8, 16, 24, 25, 32].map(x => pct(other7, x)), [36, 59, 57, 59, 56, 57]);
+  assert.equal(other6.total, 28260); assert.deepEqual([2, 3, 9, 10, 16, 17, 24].map(x => pct(other6, x)), [31, 51, 44, 72, 52, 60, 58]);
   assert.deepEqual([0, 1, 8].map(x => pct(S.heat(q(5)), x)), [32, 45, 66]);
 });
 test("chances equal a full count, with digs and detector marks", () => {

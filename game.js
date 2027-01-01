@@ -17,9 +17,10 @@ const Game = (() => {
     { id: 11, pick: 35, mask: "##...##|#######|#######|.#####.|#######|#######|##...##", pieces: [[1, 3, 4], [3, 3, 1]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
   /* The treasure sets seen for each built-in stage. The first is the default.
-     Stages 2 and 3: the live server, then the Pioneer Server video. */
+     Stages 2 and 3: the live server, then the Pioneer Server video. Stages 6 and 7: two teams on the live server. */
   const SETS = Object.fromEntries(STAGES.map(s => [s.id, [s.pieces]]));
   SETS[2].push([[1, 3, 2], [2, 2, 1]]); SETS[3].push([[1, 2, 3], [3, 3, 1]]);
+  SETS[6].push([[1, 2, 1], [2, 2, 2], [2, 3, 1]]); SETS[7].push([[1, 4, 2], [2, 2, 2]]);
   // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 11.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
   // Estimates. The first four come from the Pioneer Server video. The next three
