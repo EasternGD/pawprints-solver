@@ -24,11 +24,12 @@ const Game = (() => {
   SETS[11].push([[1, 3, 3], [2, 3, 2]]);
   // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 11.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
-  // Estimates. The first four come from the Pioneer Server video. The next three
+  // Estimates. The first four come from the Pioneer Server video. The next four
   // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
-  // 107.5 degrees of 700, and after stage 8 the 60 left fill 26 of 800. Later ones are unknown, so the
-  // 7th repeats.
-  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800];
+  // 107.5 degrees of 700, and after stage 8 the 60 left fill 26 of 800.
+  // After the first dig of stage 11, 570 fill 228 of 900. Later ones are unknown, so the
+  // 8th repeats.
+  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800, 900];
   const need = earned => DETECTOR_NEED[Math.min(earned, DETECTOR_NEED.length - 1)];
 
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
