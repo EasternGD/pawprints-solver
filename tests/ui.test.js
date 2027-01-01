@@ -93,7 +93,7 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.locator('[data-a="use"]').click(); for (const x of [0, 14, 42]) await u.cell(x).click();
       await u.p.waitForFunction(() => ["0", "14", "42"].every(x => document.querySelector(`#board [data-x="${x}"]`).textContent === "100"));
       await u.cell(0).click(); assert.match(await u.text(), /一定是寶藏/);
-      await u.p.reload(); await u.p.waitForSelector(".c.mark"); assert.match(await u.text(), /探測器 0 次，下一次 85\/360/);
+      await u.p.reload(); await u.p.waitForSelector(".c.mark"); assert.match(await u.text(), /探測器 0 次，下一次 85\/450/);
       assert.deepEqual(u.errors, []);
     }),
     t.test("a slow press on a button still counts while advice updates", async () => {
@@ -234,6 +234,20 @@ test("ui", { skip, concurrency: true }, async t => {
       await go(url.split("#")[1]); await w.p.waitForSelector(".ask"); assert.match(await w.answer(false), /每一關/); assert.deepEqual(await w.saved(), old);
       await go(url.split("#")[1]); await w.p.waitForSelector(".ask"); await w.answer(true); await same(w); await w.p.reload(); await w.p.waitForSelector(".c.best"); await same(w);
       assert.deepEqual([...u.errors, ...v.errors, ...w.errors], []);
+    }),
+    t.test("playing again from stage 1 never brings back the Detector of the last round", async () => {
+      const det = async u => (await u.text()).match(/探測器 (\d+) 次，下一次 (\d+)\//).slice(1).map(Number), hits = [[16, 17], [25, 32], [31, 38]].map(([a, b]) => ({ t: "found", i: a, a, b }));
+      const old = { charges: 7, earned: 9, progress: 100 }, fix = { t: "det", ...old }, rec = (n, events, d, from) => ({ stage: G.STAGES[n], events, det: d, from });
+      // Last round: corrected in the middle of stage 2, and typed at the start of stage 3.
+      for (const how of ["reset", "fresh"]) {
+        const u = await open(), R = a => u.p.locator(`[data-a="${a}"]`).click();
+        await u.seed({ ...rec(0, [{ t: "empty", i: 10 }], D0), others: { 2: rec(1, [{ t: "empty", i: 8 }, fix], D0, 1), 3: rec(2, [{ t: "empty", i: 9 }], old, null) }, goal: 12, lang: "zh-Hant" });
+        await R(how); await u.answer(true); assert.deepEqual(await det(u), [0, 0]);
+        await u.cell(10).click(); await u.stage(2);
+        if (how === "reset") { await R("reset"); await u.answer(true); }
+        assert.deepEqual([(await u.saved()).events.length, await det(u)], [0, [0, 30]], how);
+        await u.stage(3); assert.deepEqual((await det(u))[0], 0, how + " stage 3"); assert.deepEqual(u.errors, []);
+      }
     }),
     t.test("inside LINE the page asks for the phone's browser once, and keeps a shared board", async () => {
       const hash = "#b=" + G.share(G.STAGES[1], [{ t: "empty", i: 8 }]), u = await open({ ...phone, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/15.0.0" }, URL0 + hash);

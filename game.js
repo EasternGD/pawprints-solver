@@ -31,7 +31,8 @@ const Game = (() => {
   SETS[11].push([[1, 3, 3], [2, 3, 2]]);
   // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 17.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
-  // Estimates. The first four come from the Pioneer Server video. The next nine
+  // Estimates. The first two come from the Pioneer Server video. The third
+  // and fourth fit two live teams recorded from stage 1: 120 fill 120 degrees of 360, and 425 fill 339.75 of 450. The next nine
   // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
   // 107.5 degrees of 700, and after stage 8 the 60 left fill 26 of 800.
   // After the first dig of stage 11, 570 fill 228 of 900. 440 and 385 fill 158.5 and
@@ -40,7 +41,7 @@ const Game = (() => {
   // stage 14, 325 fill 97.25, so the 12th is 1200 too. After stage 15, 525 fill 125.75, so the
   // 13th is 1500. After stage 16, 1025 fill 246, so the 14th is 1500 too. Later ones are unknown,
   // so 1500 repeats.
-  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800, 900, 1000, 1100, 1200, 1200, 1500, 1500];
+  const DETECTOR_NEED = [150, 240, 360, 450, 600, 700, 800, 900, 1000, 1100, 1200, 1200, 1500, 1500];
   const need = earned => DETECTOR_NEED[Math.min(earned, DETECTOR_NEED.length - 1)];
 
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;

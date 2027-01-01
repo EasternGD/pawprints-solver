@@ -5,12 +5,13 @@ const G = require("../game.js"), D0 = { charges: 0, earned: 0, progress: 0 };
 const st = id => G.STAGES[id - 1], video2 = { ...st(2), pieces: G.SETS[2][1] };
 
 test("built-in stages are valid", () => G.STAGES.forEach(s => assert.ok(G.validStage(s))));
-test("detector progress reproduces the four recorded stages", () => {
-  // Paid digs seen in the footage: 6 hits, 10 hits, 13 hits + 4 empties, 14 hits at 20 each.
+test("detector progress reproduces the first three recorded stages", () => {
+  // Paid digs seen in the footage: 6 hits, 10 hits, 13 hits + 4 empties.
+  // The video's ring after stage 4 (24%) fits a fourth need of 360. The live server's is 450.
   let d = { ...D0 };
   const add = v => { d.progress += v; while (d.progress >= G.need(d.earned)) { d.progress -= G.need(d.earned); d.earned++; d.charges++; } };
-  const seen = [90, 150, 315, 280].map(v => { add(v); return [d.charges, Math.round(100 * d.progress / G.need(d.earned))]; });
-  assert.deepEqual(seen, [[0, 60], [1, 38], [2, 46], [3, 24]]);
+  const seen = [90, 150, 315].map(v => { add(v); return [d.charges, Math.round(100 * d.progress / G.need(d.earned))]; });
+  assert.deepEqual(seen, [[0, 60], [1, 38], [2, 46]]);
 });
 test("detector progress matches the live ring from stage 6 to 16", () => {
   // Ring angles measured in fourteen screenshots. Uses are earned in stages 7, 8 and 10 to 16.
@@ -68,6 +69,13 @@ test("the advice picks the best plan, and needs a real gain", () => {
   assert.deepEqual(d(two, 2).plan.plan, [0, 2]); assert.deepEqual(d(two, 1).plan.plan, [1], "cannot spend more than there is");
   assert.deepEqual(d(two, 2, j => 25 * j).plan.plan, [1], "the second use is worth more later");
   const k = d(two, 1, j => 40 * j); assert.deepEqual([k.kind, k.later], ["keep", 40]);
+});
+test("the third and fourth Detector needs fit two teams recorded from stage 1", () => {
+  // Stages 1 to 3 cost 510, then 120 of the third fill 120 degrees. Stages 4 to 6 cost 20 a dig and end at 490 of the fifth.
+  assert.equal(G.need(0) + G.need(1), 390); assert.equal(120 / G.need(2) * 360, 120);
+  assert.equal((390 + G.need(2) + G.need(3) + 490 - 510) % 20, 0);
+  // The other team: 1115, then three hits at 20 in stage 5.
+  assert.ok(Math.abs((1115 + 60 - 390 - G.need(2)) / G.need(3) * 360 - 339.75) < 0.5);
 });
 test("keys and average cost for four teams match the players' table", () => {
   for (const [id, keys, cost] of [[3, 4, 2020], [6, 8, 6100], [9, 12, 12150], [12, 16, 21950]]) { assert.equal(G.keysBy(id), keys); assert.ok(Math.abs(G.costTo(id) / cost - 1) < 0.01, `${id}: ${G.costTo(id)}`); }

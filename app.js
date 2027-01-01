@@ -171,9 +171,18 @@
   }
   /* The stage without its digs. A Detector correction outlives them. */
   function restart(s) {
+    // Later stages were played before this one, in an earlier round. Their Detector numbers
+    // are out of date, so they take over what comes out of this round instead.
+    for (const r of Object.values(others)) if (s.id && r.stage.id > s.id) { r.events = r.events.filter(e => e.t !== "det"); r.from = r.stage.id - 1; }
     const fix = events.findLast(e => e.t === "det");
     if (fix) from = null;
     start(s, fix ? { charges: fix.charges, earned: fix.earned, progress: fix.progress } : det);
+  }
+  /* A new team: no digs and no Detector anywhere. Boards the player drew for the stages that are not built in stay. */
+  function fresh() {
+    stash();
+    others = Object.fromEntries(Object.values(others).filter(r => !r.stage.id || r.stage.id > Game.STAGES.length).map(r => [r.stage.id, { stage: r.stage, events: [], det: { ...D0 }, from: undefined }]));
+    from = undefined; start(Game.STAGES[0], { ...D0 });
   }
   function start(s, d) { stage = copy(s); events = []; det = d; note = null; form = null; mate = false; update(); }
 
@@ -345,7 +354,7 @@
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
       <div class="row"><button data-a="mate" class="${mate ? "on" : ""}" aria-pressed="${mate}">${t(mate ? "mateOn" : "mate")}</button><button data-a="share">${t("share")}</button></div>
       <div class="row"><button data-a="edit">${t("edit")}</button><button data-a="reset" ${events.length ? "" : "disabled"}>${t("reset")}</button></div>
-      <div class="row"><button data-a="move">${t("move")}</button></div>
+      <div class="row"><button data-a="fresh">${t("fresh")}</button><button data-a="move">${t("move")}</button></div>
       <p class="small" style="margin-top:12px">${t("detector", { c: g.det.charges, p: g.det.progress, n: Game.need(g.det.earned) })} <button class="link" data-a="det">${t("detEdit")}</button></p>
       <footer><p>${t("source")}</p><p>${t("credit")} <a href="https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver" target="_blank" rel="noopener">GitHub</a></p></footer>`;
     const back = focus && app.querySelector(`[data-a="${focus}"]`);
@@ -452,6 +461,7 @@
     reset() {
       ask(t("resetAsk"), () => restart(stage));
     },
+    fresh() { ask(t("freshAsk"), fresh); },
     edit() { form = { s: copy(stage) }; render(); },
     det() {
       const d = { ...g.det }, n = knowsEarned() ? 0 : Game.earnedBy(stage.id), guess = n > d.earned;
