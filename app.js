@@ -62,10 +62,12 @@
       const a = S.advisor(q, h, uses);
       if (!a) { postMessage({ id, advice: { rule: h.total > 1 } }); return; }
       const t0 = performance.now();
+      let told = false;                                          // a slow phone gets the general rule while it waits
       (function run() {
         if (job !== id) return;
-        const done = a.step(60) || performance.now() - t0 > 6000;
-        if (a.opts.every(o => o.n >= 20)) postMessage({ id, advice: { opts: a.opts.map(({ plan, save, mean }) => ({ plan, save, mean })) } });
+        const done = a.step(60) || performance.now() - t0 > 6000, ready = a.opts.every(o => o.n >= 20);
+        if (!ready && !told && performance.now() - t0 > 2000) { told = true; postMessage({ id, advice: { rule: true } }); }
+        if (ready) postMessage({ id, advice: { opts: a.opts.map(({ plan, save, mean }) => ({ plan, save, mean })) } });
         if (!done) setTimeout(run, 0);
       })();
     };
@@ -255,7 +257,7 @@
       ${Game.SHAPES.map((q, i) => { const p = s.pieces.find(z => shape(z) === shape(q)); return `<div class="step"><span>${icon(q)}${shape(q)}</span><span><button data-dec="${i}" aria-label="${shape(q)} -">−</button><b>${p ? p[2] : 0}</b><button data-inc="${i}" aria-label="${shape(q)} +">+</button></span></div>`; }).join("")}
       ${form.err ? `<p class="note bad">${t(form.err)}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveStage" ${form.busy ? "disabled" : ""}>${t(form.busy ? "checking" : "save")}</button></div></div>`;
   }
-  const detForm = () => `<h1>${t("detEdit")}</h1>${field("detCharges", "dc", form.d.charges, 9999)}${field("detEarned", "de", form.d.earned, 9999)}${field("detProgress", "dp", form.d.progress, 799)}
+  const detForm = () => `<h1>${t("detEdit")}</h1>${field("detCharges", "dc", form.d.charges, 9999)}${field("detEarned", "de", form.d.earned, 9999)}${field("detProgress", "dp", form.d.progress, 699)}
     ${form.err ? `<p class="note bad">${t(form.err, { n: Game.need(form.d.earned) - 1 })}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveDet">${t("save")}</button></div>`;
   function render() {
     document.documentElement.lang = lang;

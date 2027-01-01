@@ -289,6 +289,13 @@ test("ui", { skip, concurrency: true }, async t => {
       const b = await u.box(16); await u.p.mouse.move(b.x + 9, b.y + 9); await u.p.mouse.down(); await u.p.mouse.down({ button: "middle" }); await u.p.mouse.up(); await u.p.mouse.up({ button: "middle" });
       await u.cell(8).click(); assert.deepEqual((await u.saved()).events.map(e => [e.t, e.i]), [["empty", 8]]);
     }),
+    t.test("a slow device gets the general rule while the exact advice is worked out", async () => {
+      const ctx = await browser.newContext({ locale: "zh-TW" }), p = await ctx.newPage(); p.setDefaultTimeout(8000);
+      // Each simulated game takes 150 ms more here, so 20 of every plan never finish in time.
+      await p.addInitScript(() => { const B = Blob; window.Blob = function (parts, o) { return new B(parts.map(s => s.replace("function simulate(e, rootHeat, plan, rng) {", "function simulate(e, rootHeat, plan, rng) { for (const t = performance.now(); performance.now() - t < 150;);")), o); }; });
+      await p.goto(URL0); await p.evaluate(v => localStorage.setItem("pawprints.v1", v), JSON.stringify({ stage: G.STAGES[7], events: [], det: { charges: 1, earned: 5, progress: 210 }, lang: "zh-Hant" })); await p.reload();
+      await p.waitForFunction(() => /先照一般規則/.test(document.body.innerText)); assert.match(await p.locator(".next").innerText(), /再找到 2 個寶藏後再用/); await ctx.close();
+    }),
     t.test("odds stay prompt on a full board with six marks", async () => {
       const m = [0, 6, 48, 42, 24, 3], use = { t: "use", n: 3 }, mk = i => ({ t: "mark", i }), u = await open();
       await u.seed({ stage: { id: 0, pick: 20, mask: "#".repeat(49), pieces: [[1, 2, 2], [1, 3, 2], [2, 2, 2], [2, 3, 1]] }, events: [use, ...m.slice(0, 3).map(mk), use, ...m.slice(3).map(mk)], det: { charges: 3, earned: 3, progress: 0 }, lang: "zh-Hant" });
