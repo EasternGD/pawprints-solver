@@ -1,7 +1,7 @@
 "use strict";
 const I18N = {
   "zh-Hant": {
-    title: "塔塔挖寶求解器（測試版）", stage: "第 {n} 關", custom: "自訂關卡", spent: "已花 {n} 把", left: "剩 {n}", allFound: "✓ 找齊", sets: "常用組合", setItem: "{n} 個",
+    title: "塔塔挖寶求解器", stage: "第 {n} 關", custom: "自訂關卡", spent: "已花 {n} 把", left: "剩 {n}", allFound: "✓ 找齊", sets: "常用組合", setItem: "{n} 個",
     next: "下一步", digBest: "挖框起來的格子（{p}%）", digRest: "寶藏都找到了，再挖掉有 ⛏ 的 {n} 格就通關", digRestCost: "挖完共花 {n} 把。按下一關會自動記成已挖完。", digFirst: "先挖完有 ⛏ 的 {n} 格",
     digFirstWhy: "這些確定是寶藏。先挖掉再用探測器，標記才不會浪費在上面。", useNow: "用探測器", digAll: "一鍵挖完 {n} 格", keepBuried: "有 ⛏ 的確定是寶藏，先留著，炸彈可能免費炸開。",
     wait: "探測器先留著，再找到 {k} 個寶藏後再用", keep: "探測器先留著。這關用只省約 {s} 把，留到後面約省 {l} 把", skip: "這裡用探測器幾乎省不了",
@@ -20,7 +20,7 @@ const I18N = {
     credit: "改自 Andy Jiang 的 Treasure Hunt Solver。僅限非商業使用。玩家自製，與遊戲官方無關。", other: "English", dark: "深色", light: "淺色",
   },
   en: {
-    title: "Operation Pawprints Solver (beta)", stage: "Stage {n}", custom: "Custom stage", spent: "{n} pickaxes spent", left: "{n} left", allFound: "✓ found", sets: "Common sets", setItem: "× {n}",
+    title: "Operation Pawprints Solver", stage: "Stage {n}", custom: "Custom stage", spent: "{n} pickaxes spent", left: "{n} left", allFound: "✓ found", sets: "Common sets", setItem: "× {n}",
     next: "Next step", digBest: "Dig a framed tile ({p}%)", digRest: "All treasures found. Dig the {n} tiles with ⛏ to clear", digRestCost: "{n} pickaxes in total. Next stage records them as dug.", digFirst: "Dig the {n} tiles with ⛏ first",
     digFirstWhy: "They are certain treasure. Dig them before using the Detector, so no mark lands on them.", useNow: "Use the Detector", digAll: "Mark all {n} as dug", keepBuried: "Tiles with ⛏ are certain treasure. Leave them for now, a bomb may open them for free.",
     wait: "Keep the Detector until you find {k} more", keep: "Keep the Detector. It saves about {s} pickaxes here, but about {l} later", skip: "The Detector saves almost nothing here",

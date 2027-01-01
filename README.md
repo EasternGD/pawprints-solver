@@ -6,7 +6,7 @@ A solver for the Operation Pawprints treasure dig in Clash of Critters. It shows
 
 ## 使用
 
-目前是測試版。直接打開網頁：<https://easterngd.github.io/pawprints-solver/>。也可以下載後用瀏覽器打開 `index.html`，不需要安裝。紀錄只存在你自己的瀏覽器。
+直接打開網頁：<https://easterngd.github.io/pawprints-solver/>。也可以下載後用瀏覽器打開 `index.html`，不需要安裝。紀錄只存在你自己的瀏覽器。
 
 | 動作 | 滑鼠 | 觸控 |
 |---|---|---|
