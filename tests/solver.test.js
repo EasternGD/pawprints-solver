@@ -3,6 +3,7 @@ const test = require("node:test"), assert = require("node:assert/strict");
 const { createSolver } = require("../solver.js"), Game = require("../game.js");
 const S = createSolver(), D0 = { charges: 0, earned: 0, progress: 0 };
 const q = (id, ev = []) => { const s = Game.replay(Game.STAGES[id - 1], ev, D0); assert.ok(s, "valid events"); return Game.query(s); };
+const video3 = Game.query(Game.replay({ ...Game.STAGES[2], pieces: Game.SETS[3][1] }, [], D0));
 const video2 = Game.query(Game.replay({ ...Game.STAGES[1], pieces: Game.SETS[2][1] }, [], D0));
 const pct = (h, x) => Math.round(100 * h.h[x]);
 // Chance per cell by counting the full list, independent of the DP.
@@ -14,13 +15,14 @@ function brute(query, total) {
 const same = query => { const a = S.heat(query), b = brute(query, a.total); assert.equal(a.total, b.n); a.h.forEach((v, x) => assert.ok(Math.abs(v - b.h[x]) < 1e-6, `cell ${x}`)); return a; };
 
 test("layout counts match the independent Python enumeration", () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(i => S.heat(q(i)).total), [184, 960, 7442, 74248, 472704]);
-  assert.equal(S.heat(video2).total, 1060);
+  assert.deepEqual([1, 2, 3, 4, 5].map(i => S.heat(q(i)).total), [184, 960, 5388, 74248, 472704]);
+  assert.equal(S.heat(video2).total, 1060); assert.equal(S.heat(video3).total, 7442);
 });
 test("opening odds match the independent Python enumeration", () => {
   assert.equal(pct(S.heat(video2), 2 * 7 + 2), 52);
   assert.deepEqual([8, 9, 10, 16, 17].map(x => pct(S.heat(q(2)), x)), [25, 43, 40, 59, 39]);
-  assert.equal(pct(S.heat(q(3)), 3 * 7 + 2), 81);
+  assert.equal(pct(S.heat(video3), 3 * 7 + 2), 81);
+  assert.deepEqual([9, 16, 23, 24, 35].map(x => pct(S.heat(q(3)), x)), [36, 42, 71, 70, 47]);
   assert.equal(pct(S.heat(q(4)), 2 * 7 + 3), 65);
   assert.deepEqual([0, 1, 8].map(x => pct(S.heat(q(5)), x)), [32, 45, 66]);
 });
@@ -35,7 +37,7 @@ test("a contradiction has no layouts", () => {
   assert.equal(S.heat(q(1, empties)).total, 0);
 });
 test("simulated costs match an independent simulation", () => {
-  const run = (id, when, n) => { const query = q(id), h = S.heat(query), e = S.enumerate(query, h.total); let t = 0; for (let i = 0; i < n; i++) t += S.simulate(e, h.h, when === Infinity ? [] : [when], Math.random); return t / n; };
+  const run = (id, when, n) => { const query = id === 3 ? video3 : q(id), h = S.heat(query), e = S.enumerate(query, h.total); let t = 0; for (let i = 0; i < n; i++) t += S.simulate(e, h.h, when === Infinity ? [] : [when], Math.random); return t / n; };
   for (const [id, when, want] of [[1, Infinity, 6.455], [2, Infinity, 11.32], [2, 0, 10], [2, 1, 10.27], [3, Infinity, 16.39], [3, 0, 15.68], [3, 1, 15.08], [3, 2, 15.41]]) {
     const got = run(id, when, 4000);
     assert.ok(Math.abs(got - want) < 0.2, `stage ${id} when ${when}: ${got.toFixed(2)} vs ${want}`);
