@@ -300,6 +300,10 @@ test("ui", { skip, concurrency: true }, async t => {
       await p.locator('[data-a="undo"]').click(); const now = await p.locator(".next").innerText(); assert.match(now, /比不用約省/); assert.match(now, /預估還要/); assert.doesNotMatch(now, /一般規則|計算中/);
       await p.waitForSelector(".c.best"); await ctx.close();
     }),
+    t.test("the page still works without openings.js", async () => {
+      const ctx = await browser.newContext({ locale: "zh-TW" }), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(6000); p.on("pageerror", e => errors.push(String(e)));
+      await p.route(/openings\.js/, r => r.abort()); await p.goto(URL0); await p.waitForSelector(".c.best"); assert.deepEqual(errors, []); await ctx.close();
+    }),
     t.test("a board seen before has its answer at once", async () => {
       const u = await open(), next = () => u.p.locator(".next").innerText(), done = () => u.p.waitForFunction(() => /預估還要/.test(document.querySelector(".next").innerText) && document.querySelector(".c.best"));
       await u.seed({ stage: G.STAGES[1], events: [{ t: "empty", i: 8 }], det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" }); await done();

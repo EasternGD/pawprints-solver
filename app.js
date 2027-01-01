@@ -77,6 +77,8 @@
   let job = 0;
   /* Answers for boards already worked out, so undo and switching stages do not start over. */
   const seen = new Map(), plans = createSolver().plans;
+  // A browser may still hold an older index.html that does not load openings.js.
+  const shipped = typeof OPENINGS === "undefined" ? {} : OPENINGS.boards;
   let asked = "";
   function keep() {
     seen.delete(asked); seen.set(asked, { odds, advice });
@@ -116,7 +118,7 @@
     picked = null;
     const q = Game.query(g), uses = Math.min(3, g.det.charges);
     asked = JSON.stringify([q, uses]);
-    const hit = seen.get(asked), opts = hit ? null : Game.opening(OPENINGS.boards, plans, q, uses);
+    const hit = seen.get(asked), opts = hit ? null : Game.opening(shipped, plans, q, uses);
     odds = hit ? hit.odds : null; advice = hit ? hit.advice : opts && { opts, ready: true };
     save(); render();
     worker.postMessage(hit ? { id: ++job } : { id: ++job, q, uses, known: !!opts });
