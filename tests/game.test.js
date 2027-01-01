@@ -46,6 +46,17 @@ test("shared boards round-trip, cost the receiver nothing, and reject junk", () 
   assert.equal(s.spent, 0); assert.deepEqual([s.cell[10], s.cell[24], s.cell[25], s.marks.has(25)], [1, 3, 2, true]);
   for (const junk of ["", "%%%", "e30", btoa('{"s":{"id":1,"pick":15,"mask":"<img>","pieces":[[1,2,3]]},"e":[]}')]) assert.equal(G.unshare(junk), null);
 });
+test("a link moves every record to another device, and a damaged one is refused", () => {
+  const det = { charges: 2, earned: 6, progress: 165 }, run = [[16, 17], [25, 32], [31, 38]].map(([a, b]) => ({ t: "found", i: a, a, b }));
+  const recs = [
+    { stage: st(1), events: [...run, { t: "dig", i: 17, run: 3 }, { t: "dig", i: 32, run: 3 }, { t: "dig", i: 38, free: true, mate: true }], det, from: undefined },
+    { stage: st(2), events: [{ t: "empty", i: 8 }, { t: "bomb", n: 1 }, { t: "empty", i: 9, free: true }, { t: "use", n: 1 }, { t: "mark", i: 10 }, { t: "det", charges: 9999, earned: 9999, progress: 1499 }], det: D0, from: 1 },
+    { stage: { id: 24, pick: 999, mask: "#".repeat(49), pieces: [[3, 3, 1]] }, events: [], det, from: null }];
+  const text = G.packAll(recs, 16);
+  assert.deepEqual(G.unpackAll(text), { goal: 16, records: recs });
+  for (let n = 0; n < text.length; n++) assert.equal(G.unpackAll(text.slice(0, n)), null, "cut at " + n);
+  for (let n = 0; n < text.length; n++) assert.equal(G.unpackAll(text.slice(0, n) + (text[n] === "1" ? "2" : "1") + text.slice(n + 1)), null, "changed at " + n);
+});
 const O = (plan, save) => ({ plan, save, mean: 18 - save }), free = () => 0;
 test("the advice picks the best plan, and needs a real gain", () => {
   const d = (opts, c = 1, carry = free) => G.decide(opts, c, 20, carry);

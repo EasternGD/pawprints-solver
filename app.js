@@ -338,6 +338,7 @@
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
       <div class="row"><button data-a="mate" class="${mate ? "on" : ""}" aria-pressed="${mate}">${t(mate ? "mateOn" : "mate")}</button><button data-a="share">${t("share")}</button></div>
       <div class="row"><button data-a="edit">${t("edit")}</button><button data-a="reset" ${events.length ? "" : "disabled"}>${t("reset")}</button></div>
+      <div class="row"><button data-a="move">${t("move")}</button></div>
       <p class="small" style="margin-top:12px">${t("detector", { c: g.det.charges, p: g.det.progress, n: Game.need(g.det.earned) })} <button class="link" data-a="det">${t("detEdit")}</button></p>
       <footer><p>${t("source")}</p><p>${t("credit")} <a href="https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver" target="_blank" rel="noopener">GitHub</a></p></footer>`;
     const back = focus && app.querySelector(`[data-a="${focus}"]`);
@@ -365,7 +366,11 @@
 
   /* ---- actions ---- */
   // The parameter makes LINE open the link in the phone's own browser.
-  const link = () => location.href.split(/[?#]/)[0] + "?openExternalBrowser=1#b=" + Game.share(stage, events);
+  const link = () => location.href.split(/[?#]/)[0] + "?openExternalBrowser=1#";
+  const records = () => [{ stage, events, det, from }, ...Object.values(others)];
+  async function copyLink(u, done) {
+    try { await navigator.clipboard.writeText(u); note = { k: done }; render(); } catch { ask(t("copyFail"), null, undefined, u); }
+  }
   const readEditor = () => { form.s.pick = document.getElementById("pick").value; };
   /* A digit fixed halfway should not cost the record, so keep it whenever it still fits. */
   function saveBoard(s, f) {
@@ -425,7 +430,7 @@
   });
   /* Was the count earned typed, or recorded from stage 1? If not, it only covers what this page saw. */
   function knowsEarned() {
-    const all = [{ stage, events, det, from }, ...Object.values(others)];
+    const all = records();
     return !stage.id || all.some(r => r.from === null || r.from === undefined && r.det.earned > 0 || r.events.some(e => e.t === "det"))
       || Game.PICKS.slice(0, stage.id - 1).every((_, i) => others[i + 1] && others[i + 1].events.length);
   }
@@ -447,10 +452,8 @@
       form = { d, guess }; render();
     },
     cancel() { form = null; stale = null; render(); },
-    async share() {
-      const u = link();
-      try { await navigator.clipboard.writeText(u); note = { k: "copied" }; render(); } catch { ask(t("copyFail"), null, undefined, u); }
-    },
+    share() { copyLink(link() + "b=" + Game.share(stage, events), "copied"); },
+    move() { copyLink(link() + "a=" + Game.packAll(records(), goal), "copiedAll"); },
     saveStage() {
       readEditor();
       const s = ({ id: form.s.id, pick: number(form.s.pick), mask: form.s.mask, pieces: form.s.pieces }), f = form;
@@ -551,10 +554,13 @@
   });
 
   /* ---- start ---- */
+  /* #b= is a teammate's board. #a= is every record of the player's other device. */
   function openLink() {
-    const m = location.hash.match(/^#b=(.+)$/);
+    const m = location.hash.match(/^#[ab]=(.+)$/);
     if (!m) return;
+    const all = location.hash[1] === "a";
     history.replaceState(null, "", location.pathname + location.search);
+    if (all) { openAll(Game.unpackAll(m[1])); return; }
     const got = Game.unshare(m[1]);
     if (!got) { note = { k: "badLink", bad: true }; return; }
     check(got.stage, r => {
@@ -562,6 +568,17 @@
       const take = () => { replace(got.stage, got.events); note = { k: "loaded" }; render(); };
       if (holds(got.stage)) ask(t("replace"), take); else take();
     });
+  }
+  function openAll(got) {
+    if (!got) { note = { k: "badAll", bad: true }; return; }
+    const take = () => {
+      const [now, ...rest] = got.records;
+      ({ stage, events, det, from } = now); others = Object.fromEntries(rest.map(r => [r.stage.id, r]));
+      if (GOALS.includes(got.goal)) goal = got.goal;
+      form = null; mate = false; note = { k: "loadedAll" }; update();
+    };
+    const used = records().some(r => r.events.length || !Game.builtIn(r.stage) || r.det.charges || r.det.earned || r.det.progress);
+    if (used) ask(t("replaceAll"), take); else take();
   }
   addEventListener("hashchange", () => { openLink(); if (!form) render(); });
   load(); update(); openLink(); if (note) render();

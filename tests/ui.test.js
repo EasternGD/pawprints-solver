@@ -223,6 +223,18 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async v => { window.copied = v; } } }); }); await u.p.locator('[data-a="share"]').tap(); await u.p.waitForFunction(() => window.copied);
       const url = await u.p.evaluate(() => copied); assert.match(url, /index\.html\?openExternalBrowser=1#b=/); const v = await open({}, url); await v.p.waitForSelector(".note"); assert.match(await v.text(), /已載入/);
     }),
+    t.test("one link moves every stage, the cost and the Detector to another device", async () => {
+      const u = await open(), rec = (n, events) => ({ stage: G.STAGES[n], events, det: { charges: 2, earned: 6, progress: 165 } });
+      await u.seed({ ...rec(1, [{ t: "empty", i: 8 }, { t: "empty", i: 9 }]), others: { 1: rec(0, [{ t: "empty", i: 10 }]) }, goal: 16, lang: "zh-Hant" });
+      await u.p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async v => { window.copied = v; } } }); }); await u.p.locator('[data-a="move"]').click(); await u.p.waitForFunction(() => window.copied);
+      const url = await u.p.evaluate(() => copied), want = await u.saved(), same = async q => { const s = await q.saved(); for (const k of ["stage", "events", "det", "others", "goal"]) assert.deepEqual(s[k], want[k], k); };
+      const v = await open(phone, url); await v.calm(); assert.match(await v.text(), /已載入另一台裝置的全部紀錄/); assert.match(await v.text(), /已花 30 把/); await same(v); assert.ok(!v.p.url().includes("#"));
+      const w = await open(phone); await w.cell(24).tap(); const old = await w.saved(), go = h => w.p.evaluate(x => { location.hash = x; }, h);
+      await go(url.split("#")[1].slice(0, -9)); await w.p.waitForSelector(".note.bad"); assert.match(await w.text(), /連結不完整/); assert.deepEqual(await w.saved(), old);
+      await go(url.split("#")[1]); await w.p.waitForSelector(".ask"); assert.match(await w.answer(false), /每一關/); assert.deepEqual(await w.saved(), old);
+      await go(url.split("#")[1]); await w.p.waitForSelector(".ask"); await w.answer(true); await same(w); await w.p.reload(); await w.p.waitForSelector(".c.best"); await same(w);
+      assert.deepEqual([...u.errors, ...v.errors, ...w.errors], []);
+    }),
     t.test("inside LINE the page asks for the phone's browser once, and keeps a shared board", async () => {
       const hash = "#b=" + G.share(G.STAGES[1], [{ t: "empty", i: 8 }]), u = await open({ ...phone, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/15.0.0" }, URL0 + hash);
       await u.p.waitForURL(/\?openExternalBrowser=1/); await u.p.waitForSelector(".note"); assert.match(await u.text(), /已載入/); assert.equal((await u.saved()).stage.id, 2);

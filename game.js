@@ -261,6 +261,55 @@ const Game = (() => {
       return replay(s, events, { charges: 0, earned: 0, progress: 0 }) ? { stage: tidy(s), events } : null;
     } catch { return null; }
   }
-  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, earnedBy, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
+  /* Every record of this device in one short string, for a link that moves them to another device.
+     A chat app may cut a long link, so each event takes two to four characters, and a checksum
+     finds a cut one. Records are { stage, events, det, from }. */
+  const ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_", KINDS = ["empty", "found", "dig", "bomb", "use", "mark", "det"], RUN = 7;
+  const num = (v, n) => { let s = ""; while (n--) { s = ABC[v & 63] + s; v >>= 6; } return s; };
+  const checksum = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 262139; return num(h, 3); };
+  const FIELDS = { empty: ["i"], found: ["i", "a", "b"], dig: ["i"], bomb: ["n"], use: ["n"], mark: ["i"] };
+  const putDet = d => num(d.charges, 3) + num(d.earned, 3) + num(d.progress, 3);
+  function packAll(records, goal) {
+    let s = num(goal, 1) + num(records.length, 1);
+    for (const { stage: q, events, det, from } of records) {
+      s += num(q.id, 1) + num(q.pick, 2) + q.mask.padEnd(54, ".").replace(/.{6}/g, m => num(parseInt(m.replaceAll(".", "0").replaceAll("#", "1"), 2), 1));
+      s += num(q.pieces.length, 1) + q.pieces.map(p => p.map(v => num(v, 1)).join("")).join("") + putDet(det) + num(from === undefined ? 0 : from === null ? 1 : from + 2, 1);
+      let body = "", n = 0, run;
+      for (const e of events) {
+        if (e.run !== undefined && e.run !== run) { body += num(RUN, 1); n++; }
+        run = e.run;
+        body += num(KINDS.indexOf(e.t) + (e.free ? 8 : 0) + (e.mate ? 16 : 0) + (run !== undefined ? 32 : 0), 1) + (e.t === "det" ? putDet(e) : FIELDS[e.t].map(k => num(e[k], 1)).join("")); n++;
+      }
+      s += num(n, 2) + body;
+    }
+    return s + checksum(s) + "0";                                // ends in a digit: chat apps leave "-" and "_" out at the end of a link
+  }
+  /* { records, goal }, or null when the link is damaged. */
+  function unpackAll(text) {
+    const s = text.slice(0, -4);
+    if (!/^[\w-]{6,}$/.test(text) || text.slice(-4) !== checksum(s) + "0") return null;
+    let at = 0;
+    const get = n => { let v = 0; while (n--) v = v * 64 + ABC.indexOf(s[at++]); return v; };
+    const getDet = () => ({ charges: get(3), earned: get(3), progress: get(3) });
+    const goal = get(1), records = [];
+    for (let k = get(1); k > 0; k--) {
+      const id = get(1), pick = get(2), mask = Array.from({ length: 9 }, () => get(1).toString(2).padStart(6, "0")).join("").slice(0, 49).replaceAll("0", ".").replaceAll("1", "#");
+      const pieces = Array.from({ length: get(1) }, () => [get(1), get(1), get(1)]), stage = { id, pick, mask, pieces }, det = getDet(), f = get(1), events = [];
+      let run;
+      for (let n = get(2); n > 0; n--) {
+        const c = get(1), t = KINDS[c & 7];
+        if (!t) { run = events.length; continue; }
+        const e = t === "det" ? { t, ...getDet() } : { t, ...Object.fromEntries(FIELDS[t].map(key => [key, get(1)])) };
+        if (c & 8) e.free = true;
+        if (c & 16) e.mate = true;
+        if (c & 32) e.run = run;
+        events.push(e);
+      }
+      if (at > s.length || !validStage(stage) || !validDetector(det) || records.some(r => r.stage.id === id) || !replay(stage, events, det)) return null;
+      records.push({ stage, events, det, from: f ? f === 1 ? null : f - 2 : undefined });
+    }
+    return records.length && at === s.length ? { records, goal } : null;
+  }
+  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, earnedBy, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare, packAll, unpackAll };
 })();
 if (typeof module !== "undefined") module.exports = Game;
