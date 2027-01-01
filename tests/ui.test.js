@@ -59,7 +59,7 @@ test("ui", { skip, concurrency: true }, async t => {
       const u = await open(); await u.stage(5);
       await u.p.locator('[data-a="det"]').click(); await u.p.fill("#dc", "1"); await u.p.waitForTimeout(400); assert.equal(await u.p.inputValue("#dc"), "1", "typing survives solver updates"); await u.p.fill("#de", "3"); await u.p.fill("#dp", "85"); await u.p.locator('[data-a="saveDet"]').click();
       const y = (await u.box(0)).y;
-      await u.p.waitForFunction(() => /再找到 2 個寶藏後再用/.test(document.body.innerText));
+      await u.p.waitForFunction(() => /再找到 3 個寶藏後再用/.test(document.body.innerText));
       assert.equal((await u.box(0)).y, y, "advice must not move the board");
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/desk.png" });
       await u.p.locator('[data-a="use"]').click(); for (const x of [0, 14, 42]) await u.cell(x).click();
@@ -296,7 +296,7 @@ test("ui", { skip, concurrency: true }, async t => {
       // Each simulated game takes 150 ms more here, so 20 of every plan never finish in time.
       await p.addInitScript(() => { const B = Blob; window.Blob = function (parts, o) { return new B(parts.map(s => s.replace("function simulate(e, rootHeat, plan, rng) {", "function simulate(e, rootHeat, plan, rng) { for (const t = performance.now(); performance.now() - t < 150;);")), o); }; });
       await p.goto(URL0); await p.evaluate(v => localStorage.setItem("pawprints.v1", v), JSON.stringify({ stage: G.STAGES[7], events: [{ t: "empty", i: G.STAGES[7].mask.indexOf("#"), free: true }], det: { charges: 1, earned: 5, progress: 210 }, lang: "zh-Hant" })); await p.reload();
-      await p.waitForFunction(() => /先照一般規則/.test(document.body.innerText)); assert.match(await p.locator(".next").innerText(), /再找到 2 個寶藏後再用/);
+      await p.waitForFunction(() => /先照一般規則/.test(document.body.innerText)); assert.match(await p.locator(".next").innerText(), /再找到 3 個寶藏後再用/);
       // The untouched board comes from openings.js, so the same slow device has the exact advice at once.
       await p.locator('[data-a="undo"]').click(); const now = await p.locator(".next").innerText(); assert.match(now, /比不用約省/); assert.match(now, /預估還要/); assert.doesNotMatch(now, /一般規則|計算中/);
       await p.waitForSelector(".c.best"); await ctx.close();

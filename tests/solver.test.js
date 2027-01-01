@@ -46,7 +46,7 @@ test("a contradiction has no layouts", () => {
 });
 test("simulated costs match an independent simulation", () => {
   const run = (id, when, n) => { const query = id === 3 ? video3 : q(id), h = S.heat(query), e = S.enumerate(query, h.total); let t = 0; for (let i = 0; i < n; i++) t += S.simulate(e, h.h, when === Infinity ? [] : [when], Math.random); return t / n; };
-  for (const [id, when, want] of [[1, Infinity, 6.455], [2, Infinity, 11.32], [2, 0, 10], [2, 1, 10.27], [3, Infinity, 16.39], [3, 0, 15.68], [3, 1, 15.08], [3, 2, 15.41]]) {
+  for (const [id, when, want] of [[1, Infinity, 6.41], [2, Infinity, 11.32], [2, 0, 10.70], [2, 1, 10.50], [3, Infinity, 16.40], [3, 0, 16.14], [3, 1, 15.82], [3, 2, 15.41]]) {
     const got = run(id, when, 4000);
     assert.ok(Math.abs(got - want) < 0.2, `stage ${id} when ${when}: ${got.toFixed(2)} vs ${want}`);
   }
@@ -54,8 +54,8 @@ test("simulated costs match an independent simulation", () => {
 test("advice on stage 5: one use waits, two are split, and both match an independent simulation", () => {
   const query = q(5), h = S.heat(query), ask = c => { const a = S.advisor(query, h, c), t0 = performance.now(); while (!a.step(100) && performance.now() - t0 < 8000); return Game.decide(a.opts, c, 20, () => 0); };
   const one = ask(1), two = ask(2);
-  assert.deepEqual([one.kind, one.plan.plan], ["wait", [2]]); assert.ok(Math.abs(one.save * 20 - 48) < 10, `saves ${(one.save * 20).toFixed(0)}`);
-  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(two.plan.mean < 15.2, `two uses find all five, so about 15 digs: ${two.plan.mean.toFixed(2)}`);
+  assert.deepEqual([one.kind, one.plan.plan], ["wait", [3]]); assert.ok(Math.abs(one.save * 20 - 39) < 10, `saves ${(one.save * 20).toFixed(0)}`);
+  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(Math.abs(two.plan.mean - 15.4) < 0.4, `${two.plan.mean.toFixed(2)} digs`);
 });
 test("plans never use more detectors than allowed", () => {
   for (const T of [1, 2, 3, 7]) for (const c of [0, 1, 2, 3]) for (const p of S.plans(T, c)) { assert.ok(p.length <= c); assert.ok(p.every((k, i) => k >= 0 && k < T && (!i || k >= p[i - 1])), JSON.stringify([T, c, p])); }
@@ -67,14 +67,11 @@ test("marks on a big board stay quick", () => {
   if (a) assert.equal(S.enumerate(query, h.total).n, h.total);
 });
 test("odds after marks follow the detector rule, checked against every way to mark", () => {
-  // Each treasure left gets one random tile until three are marked. Spare marks go to random treasures.
+  // Three random tiles among those of every treasure not dug yet. Order does not matter.
   const outcomes = ts => {
-    const out = new Map();
-    (function go(k, pool, left, on, p) {
-      if (k === 3 || !left.some(t => t.length)) { const key = [...on].sort((a, b) => a - b).join(); out.set(key, (out.get(key) || 0) + p); return; }
-      const c = pool.length ? pool : left.map((t, i) => t.length ? i : -1).filter(i => i >= 0);
-      for (const i of c) for (const x of left[i]) go(k + 1, pool.filter(j => j !== i), left.map((t, j) => j === i ? t.filter(y => y !== x) : t), [...on, x], p / c.length / left[i].length);
-    })(0, ts.map((_, i) => i), ts, [], 1);
+    const all = ts.flat().sort((a, b) => a - b), out = new Map(), sets = [];
+    (function go(from, on) { if (on.length === Math.min(3, all.length)) return void sets.push(on.join()); for (let i = from; i < all.length; i++) go(i + 1, [...on, all[i]]); })(0, []);
+    for (const k of sets) out.set(k, 1 / sets.length);
     return out;
   };
   const D = { charges: 1, earned: 1, progress: 0 }, F = { t: "found", i: 16, a: 16, b: 9 };
@@ -88,8 +85,4 @@ test("odds after marks follow the detector rule, checked against every way to ma
       assert.equal(got.total, n); assert.equal(S.enumerate(query, got.total).n, n); got.h.forEach((v, x) => assert.ok(Math.abs(v - h[x] / sum) < 1e-9, `cell ${x}`));
     }
   }
-});
-test("one use finds three treasures, so two uses never dig an empty tile on six or fewer", () => {
-  const query = q(6), e = S.enumerate(query, S.heat(query).total), h = S.heat(query).h;
-  for (let i = 0; i < 300; i++) assert.ok(S.simulate(e, h, [0, 1], Math.random) <= 16);
 });

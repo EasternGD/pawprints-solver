@@ -1,5 +1,6 @@
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict");
+const { createSolver } = require("../solver.js");
 const G = require("../game.js"), D0 = { charges: 0, earned: 0, progress: 0 };
 const st = id => G.STAGES[id - 1], video2 = { ...st(2), pieces: G.SETS[2][1] };
 
@@ -59,16 +60,11 @@ test("what a kept detector is worth follows the goal and the supply", () => {
   assert.equal(v(4, 4, 1), 0, "nothing after the goal"); assert.ok(v(1, 4, 1) > 6, "stage 1 is the worst place to use it"); assert.ok(v(3, 12, 1) > 0);
   assert.ok(v(20, 24, 12) < 1, "late stages earn more than they can use"); assert.equal(G.carryValue({ ...st(1), id: 0 }, { closed: 6, det: D0 }, 24)(3), 0);
 });
-test("boards too rich to simulate: k uses start once 3k treasures are left", () => {
+test("boards too rich to simulate follow the rule of thirds", () => {
   const T = { id: 0, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 2], [1, 3, 2], [2, 2, 2]] }, r = (charges, toFind, used, s = T) => G.decideByRule(s, { det: { charges }, toFind }, used, free);
-  assert.equal(r(0, 6, 0).kind, "none"); assert.deepEqual(r(1, 6, 0), { kind: "wait", k: 3 }); assert.equal(r(1, 3, 0).kind, "now"); assert.equal(r(2, 6, 0).kind, "now"); assert.deepEqual(r(2, 7, 0), { kind: "wait", k: 1 });
-  assert.deepEqual(r(2, 6, 2), { kind: "wait", k: 3 }); assert.equal(r(5, 1, 3).kind, "keep");
+  assert.equal(r(0, 6, 0).kind, "none"); assert.deepEqual(r(1, 6, 0), { kind: "wait", k: 4 }); assert.deepEqual(r(2, 6, 0), { kind: "wait", k: 2 }); assert.equal(r(3, 6, 0).kind, "now");
+  assert.deepEqual(r(2, 6, 1), { kind: "wait", k: 2 }); assert.equal(r(1, 2, 0).kind, "now"); assert.equal(r(5, 1, 3).kind, "keep");
   assert.equal(G.decideByRule({ ...T, id: 11 }, { det: { charges: 1 }, toFind: 6 }, 0, j => 500 * j).kind, "keep");
-});
-test("each detector use knows how many marks one treasure can hold", () => {
-  const F = { t: "found", i: 24, a: 24, b: 25 }, use = (n, ...xs) => [{ t: "use", n }, ...xs.map(i => ({ t: "mark", i }))], g = ev => { const s = G.replay(st(1), ev, D0); assert.ok(s); return G.query(s).groups.map(u => [u.cells.length, u.min, u.max]); };
-  assert.deepEqual(g(use(3, 10, 16, 32)), [[3, 1, 1]]); assert.deepEqual(g(use(3, 10, 16)), [[2, 0, 1]], "still marking");
-  assert.deepEqual(g([F, ...use(3, 25, 10, 32)]), [[2, 1, 1]], "a buried treasure takes one mark"); assert.deepEqual(g([F, { t: "dig", i: 25 }, ...use(3, 10, 17, 32)]), [[3, 1, 2]], "two left share three");
 });
 test("correcting the detector changes nothing else", () => {
   const ev = [{ t: "found", i: 24, a: 24, b: 25 }, { t: "empty", i: 10 }], a = G.replay(st(1), ev, D0), b = G.replay(st(1), [...ev, { t: "det", charges: 3, earned: 0, progress: 10 }], D0);
@@ -137,7 +133,9 @@ test("a recorded tile can change between dug by the player and opened by a bomb"
   const bombed = [E(16), { t: "bomb", n: 1 }, E(18, { free: true })]; assert.deepEqual(flip(bombed, 16).map(e => e.t), ["empty", "empty"]); assert.deepEqual(at(flip(bombed, 16)), [0, 0]); assert.deepEqual(at(flip(bombed, 18)), [30, 60]);
   assert.equal(flip(log, 10), null, "still buried"); assert.equal(flip(log, 40), null); assert.equal(flip([E(16, { free: true, mate: true })], 16), null, "the teammate's dig");
 });
-test("a mark on a found treasure, as seen on stage 9, costs one of the three", () => {
-  const D = { charges: 1, earned: 6, progress: 60 }, found = [{ t: "found", i: 10, a: 10, b: 11 }, { t: "found", i: 24, a: 24, b: 25 }], use = [{ t: "use", n: 3 }, ...[25, 31, 38].map(i => ({ t: "mark", i }))];
-  const q = G.query(G.replay(st(9), [...found, ...use], D)); assert.deepEqual(q.groups, [{ cells: [31, 38], min: 0, max: 1 }]);
+test("two marks of one use may share a treasure, as seen on stage 11", () => {
+  const F = (i, a, b) => [{ t: "found", i, a, b }, ...G.rect(a, b).cells.filter(x => x !== i).map(x => ({ t: "dig", i: x }))];
+  const s = G.replay(st(11), [...F(24, 10, 26), ...F(29, 29, 43), { t: "use", n: 3 }, ...[0, 15, 22].map(i => ({ t: "mark", i }))], { charges: 1, earned: 7, progress: 535 });
+  const h = createSolver().heat(G.query(s)); assert.ok(h.total > 0);
+  for (const x of [0, 7, 14, 8, 15, 22]) assert.ok(h.h[x] > 1 - 1e-9, `tile ${x} is certain`);
 });

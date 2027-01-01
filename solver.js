@@ -6,11 +6,8 @@
      cell   49 numbers. 0 hidden, 1 empty, 2 located but buried, 3 dug treasure, 9 not diggable
      rem    treasures not located yet, [[short, long, count], ...]
      marks  hidden cells the detector marked, which must hold a treasure
-     groups the same cells by detector use, [{ cells, min, max }, ...]. min and max say how many
-            of them one hidden treasure can hold
 
-   A detector marks three different treasures, one random tile each. With fewer than three left
-   every one gets a mark and the spare marks go to random ones.
+   A detector marks three random treasure tiles that are not dug yet.
 
    heat() is adapted from dpSolve() in ClashOfCritterTreasureHuntSolver.
    Copyright 2026 Andy Jiang, PolyForm Noncommercial 1.0.0. Changes: irregular boards and
@@ -19,23 +16,7 @@ function createSolver() {
   const N = 7, M = 49, ENUM_LIMIT = 1500000, DP_STATE_LIMIT = 1500000, WORK_LIMIT = 40000000;
   const BOMBS = [0.40, 0.75, 0.91, 0.99];   // cumulative chance of at most 0, 1, 2, 3 tiles
 
-  /* How likely the detector marks are if a treasure covers these cells. 0 when it cannot be there.
-     A small treasure is the likelier owner of a mark, since each of its tiles is picked more often. */
-  function weigher(groups) {
-    const gs = (groups || []).map(g => { const on = new Uint8Array(M); for (const x of g.cells) on[x] = 1; return { on, min: g.min, max: g.max }; });
-    return cs => {
-      let w = 1;
-      for (const g of gs) {
-        let k = 0;
-        for (const x of cs) k += g.on[x];
-        if (k < g.min || k > g.max) return 0;
-        while (k) w /= cs.length - --k;
-      }
-      return w;
-    };
-  }
-
-  /* Exact chance per cell. total is the number of layouts. Scans rows top down. P[c] is how many more rows column c stays
+  /* Exact chance per cell. Scans rows top down. P[c] is how many more rows column c stays
      covered by a treasure placed above. Returns null when the board needs too many states. */
   function heat(q) {
     const types = q.rem.filter(t => t[2] > 0), T = types.length;
@@ -48,22 +29,14 @@ function createSolver() {
     const radix = types.map(t => t[2] + 1), cMax = radix.reduce((a, b) => a * b, 1);
     const encC = c => { let k = 0; for (let i = T - 1; i >= 0; i--) k = k * radix[i] + c[i]; return k; };
     const encP = P => { let k = 0; for (let i = N - 1; i >= 0; i--) k = k * PB + P[i]; return k; };
-    const memo = new Map(), W = [], C = [];      // state -> index. W sums the weights below it, C counts layouts
+    const memo = new Map();
     let aborted = false;
-    const weigh = weigher(q.groups), known = new Map();
-    const weight = (r, c, ph, pw) => {
-      if (!q.groups || !q.groups.length) return 1;
-      const k = ((r * N + c) * 8 + ph) * 8 + pw;
-      let w = known.get(k);
-      if (w === undefined) { const cs = []; for (let i = 0; i < ph; i++) for (let j = 0; j < pw; j++) cs.push((r + i) * N + c + j); known.set(k, w = weigh(cs)); }
-      return w;
-    };
 
     // Every way to fill row r. occ lists the covered columns.
-    function fill(r, c, P, counts, next, occ, w, cb) {
-      if (c === N) { cb(next, counts, occ, w); return; }
-      if (P[c] > 0) { next[c] = P[c] - 1; occ.push(c); fill(r, c + 1, P, counts, next, occ, w, cb); occ.pop(); return; }
-      if (!must[r * N + c]) { next[c] = 0; fill(r, c + 1, P, counts, next, occ, w, cb); }
+    function fill(r, c, P, counts, next, occ, cb) {
+      if (c === N) { cb(next, counts, occ); return; }
+      if (P[c] > 0) { next[c] = P[c] - 1; occ.push(c); fill(r, c + 1, P, counts, next, occ, cb); occ.pop(); return; }
+      if (!must[r * N + c]) { next[c] = 0; fill(r, c + 1, P, counts, next, occ, cb); }
       if (!free[r * N + c]) return;
       for (let t = 0; t < T; t++) {
         if (!counts[t]) continue;
@@ -74,46 +47,42 @@ function createSolver() {
             if (P[cc]) ok = false;
             for (let rr = r; rr < r + ph && ok; rr++) if (!free[rr * N + cc]) ok = false;
           }
-          const v = ok ? weight(r, c, ph, pw) : 0;
-          if (!v) continue;
+          if (!ok) continue;
           counts[t]--;
           const base = occ.length;
           for (let cc = c; cc < c + pw; cc++) { next[cc] = ph - 1; occ.push(cc); }
-          fill(r, c + pw, P, counts, next, occ, w * v, cb);
+          fill(r, c + pw, P, counts, next, occ, cb);
           occ.length = base;
           counts[t]++;
         }
       }
     }
-    W.push(0, 1); C.push(0, 1);                  // 0 is a dead end, 1 is a finished layout
     function ways(r, P, counts) {
       if (aborted) return 0;
       if (r === N) return counts.every(v => v === 0) ? 1 : 0;
       const key = (r * Pmax + encP(P)) * cMax + encC(counts), seen = memo.get(key);
       if (seen !== undefined) return seen;
-      let sum = 0, n = 0;
-      fill(r, 0, P, counts, new Array(N).fill(0), [], 1, (np, nc, occ, w) => { const k = ways(r + 1, np.slice(), nc); sum += w * W[k]; n += C[k]; });
-      const id = n ? W.push(sum) - 1 : 0;
-      if (n) C.push(n);
-      memo.set(key, id);
+      let total = 0;
+      fill(r, 0, P, counts, new Array(N).fill(0), [], (np, nc) => { total += ways(r + 1, np.slice(), nc); });
+      memo.set(key, total);
       if (memo.size > DP_STATE_LIMIT) aborted = true;
-      return id;
+      return total;
     }
     const full = types.map(t => t[2]), zero = new Array(N).fill(0);
-    const root = ways(0, zero, full.slice()), total = C[root];
+    const total = ways(0, zero, full.slice());
     if (aborted) return null;
     if (!total) return { total, h };
     let cur = new Map([[0, { P: zero, counts: full, F: 1 }]]);
     for (let r = 0; r < N; r++) {
       const nxt = new Map();
-      for (const s of cur.values()) fill(r, 0, s.P, s.counts.slice(), new Array(N).fill(0), [], 1, (np, nc, occ, w) => {
-        const B = W[ways(r + 1, np, nc)];
+      for (const s of cur.values()) fill(r, 0, s.P, s.counts.slice(), new Array(N).fill(0), [], (np, nc, occ) => {
+        const B = ways(r + 1, np, nc);
         if (!B) return;
         const k = encP(np) * cMax + encC(nc);
         let e = nxt.get(k);
         if (!e) nxt.set(k, e = { P: np.slice(), counts: nc.slice(), F: 0 });
-        e.F += s.F * w;
-        for (const c of occ) h[r * N + c] += s.F * w * B / W[root];
+        e.F += s.F;
+        for (const c of occ) h[r * N + c] += s.F * B / total;
       });
       cur = nxt;
     }
@@ -124,7 +93,7 @@ function createSolver() {
      Marked cells are filled first: each needs exactly one treasure, so every layout comes up
      once and the search never walks boards that miss a mark. Null when it is too much work. */
   function enumerate(q, total) {
-    const pl = [], lo = [], hi = [], types = [], weigh = weigher(q.groups), pw1 = [];
+    const pl = [], lo = [], hi = [], types = [];
     for (const [a, b, n] of q.rem) {
       if (!n) continue;
       const from = pl.length;
@@ -134,9 +103,6 @@ function createSolver() {
           let l = 0, u = 0;
           for (let i = 0; i < ph; i++) for (let j = 0; j < pw; j++) cs.push((r + i) * N + c + j);
           if (cs.some(x => q.cell[x] !== 0)) continue;
-          const w = weigh(cs);
-          if (!w) continue;
-          pw1.push(w);
           for (const x of cs) x < 25 ? l |= 1 << x : u |= 1 << (x - 25);
           pl.push(cs); lo.push(l); hi.push(u);
         }
@@ -178,10 +144,7 @@ function createSolver() {
     pl.forEach((cs, p) => cs.forEach(x => { cover[x][p] = 1; }));
     const all = new Int32Array(n);
     for (let i = 0; i < n; i++) all[i] = i;
-    // The weight of each layout, and the running sum to draw one by weight.
-    const wt = new Float64Array(n).fill(1), sum = new Float64Array(n);
-    for (let i = 0; i < n; i++) { for (let j = 0; j < T; j++) wt[i] *= pw1[L[i * T + j]]; sum[i] = wt[i] + (i ? sum[i - 1] : 0); }
-    return { T, L, n, pl, cover, all, wt, sum, wbuf: new Float64Array(n), buf: new Int32Array(n), cache: new Map(), cell: Array.from(q.cell) };
+    return { T, L, n, pl, cover, all, buf: new Int32Array(n), cache: new Map(), cell: Array.from(q.cell) };
   }
 
   /* Play one random layout to the end. Dig the likeliest cell each time, and spend one
@@ -190,12 +153,10 @@ function createSolver() {
   function simulate(e, rootHeat, plan, rng) {
     const { T, L, pl, cover } = e, rnd = k => Math.floor(rng() * k);
     const owner = (l, x) => { const u = cover[x], o = l * T; for (let j = 0; j < T; j++) if (u[L[o + j]]) return L[o + j]; return -1; };
-    let truth = 0;
-    for (let b = e.n - 1, v = rng() * e.sum[b]; truth < b;) { const m = truth + b >> 1; if (e.sum[m] > v) b = m; else truth = m + 1; }
-    const own = new Int16Array(M).fill(-1);
+    const truth = rnd(e.n), own = new Int16Array(M).fill(-1);
     for (let j = 0; j < T; j++) { const p = L[truth * T + j]; for (const x of pl[p]) own[x] = p; }
     const cell = e.cell.slice(), isT = x => own[x] >= 0 || e.cell[x] === 2;
-    let S = e.all, n = e.n, wt = e.wt, found = 0, paid = 0, used = 0;
+    let S = e.all, n = e.n, found = 0, paid = 0, used = 0;
 
     const narrow = keep => { const D = e.buf; let m = 0; for (let i = 0; i < n; i++) if (keep(S[i])) D[m++] = S[i]; S = D; n = m; };
     const reveal = (x, p) => {
@@ -214,48 +175,21 @@ function createSolver() {
     };
     const closed = f => { const r = []; for (let x = 0; x < M; x++) if ((cell[x] === 0 || cell[x] === 2) && f(x)) r.push(x); return r; };
 
-    /* One detector use. Every located treasure is dug out by now, so only hidden ones get marks. */
-    const detect = () => {
-      const left = [], on = new Uint8Array(M);
-      for (let j = 0; j < T; j++) { const p = L[truth * T + j]; if (cell[pl[p][0]] === 0) left.push(pl[p].slice()); }
-      const R = left.length, one = ts => { const t = ts[rnd(ts.length)]; on[t.splice(rnd(t.length), 1)[0]] = 1; return t; };
-      const pool = left.slice();
-      for (let k = 0; k < 3; k++) {
-        if (pool.length) pool.splice(pool.indexOf(one(pool)), 1);
-        else { const open = left.filter(t => t.length); if (open.length) one(open); }
-      }
-      const min = R <= 3 ? 1 : 0, max = Math.max(1, 4 - R), D = e.wbuf, like = new Float64Array(pl.length);
-      for (let p = 0; p < pl.length; p++) {
-        const cs = pl[p];
-        let k = 0, w = 1;
-        if (cell[cs[0]] === 0) { for (const x of cs) k += on[x]; if (k < min || k > max) w = 0; while (w && k) w /= cs.length - --k; }
-        like[p] = w;
-      }
-      const marked = []; for (let x = 0; x < M; x++) if (on[x]) marked.push(x);
-      narrow(l => {
-        let w = wt[l];
-        for (let j = 0; j < T && w; j++) w *= like[L[l * T + j]];
-        if (!w || marked.some(x => owner(l, x) < 0)) return false;
-        D[l] = w; return true;
-      });
-      wt = D;
-    };
-
     for (;;) {
       if (used < plan.length && found >= plan[used] && found < T) {
         const b = cell.indexOf(2);
         if (b >= 0) { paid++; open(b); continue; }
         used++;
-        detect();
+        const u = closed(isT);
+        for (let k = 0; k < 3 && u.length; k++) { const x = u.splice(rnd(u.length), 1)[0]; narrow(l => owner(l, x) >= 0); }
       }
       if (found === T) return paid + closed(isT).length;
       let h = rootHeat;
       if (S !== e.all) {
-        const c = new Float64Array(pl.length);
-        let all = 0;
-        for (let i = 0; i < n; i++) { const w = wt[S[i]]; all += w; for (let o = S[i] * T, j = 0; j < T; j++) c[L[o + j]] += w; }
+        const c = new Int32Array(pl.length);
+        for (let i = 0; i < n; i++) for (let o = S[i] * T, j = 0; j < T; j++) c[L[o + j]]++;
         h = new Float64Array(M);
-        for (let p = 0; p < pl.length; p++) if (c[p]) for (const x of pl[p]) h[x] += c[p] / all;
+        for (let p = 0; p < pl.length; p++) if (c[p]) for (const x of pl[p]) h[x] += c[p] / n;
       }
       let best = -1, ties = [];
       for (let x = 0; x < M; x++) if (cell[x] === 0) {
@@ -271,13 +205,12 @@ function createSolver() {
   }
 
   /* The plans worth comparing with up to `uses` detectors for T treasures. A plan lists when
-     each one is spent. One use finds three treasures, so the last is best with about three left
-     and a third one only helps with more than six. */
+     each one is spent. Some at once and the rest later covers what won in full-game runs. */
   function plans(T, uses) {
     const out = [[]], late = Array.from({ length: T }, (_, k) => k);
     if (uses >= 1) for (const k of late) out.push([k]);
-    if (uses >= 2) { for (const j of late) for (const k of late) if (k >= j && Math.abs(k - Math.max(0, T - 3)) <= 1) out.push([j, k]); }
-    if (uses >= 3 && T > 6) out.push([Math.max(0, T - 9), T - 6, T - 3]);
+    if (uses >= 2) { for (const j of late) for (const k of late) if (k >= j) out.push([j, k]); }
+    if (uses >= 3) { for (const k of late.slice(1)) out.push([0, 0, k], [0, k, k]); if (T > 2) out.push([0, Math.round(T / 3), Math.min(T - 1, Math.round(2 * T / 3))]); }
     return out;
   }
   /* A small seeded generator, so every plan in a round plays the same layout. */
