@@ -324,7 +324,7 @@ test("ui", { skip, concurrency: true }, async t => {
     }),
     t.test("late stages are built in, and editing one keeps a fitting record", async () => {
       const u = await open(), A = a => u.p.locator(`[data-a="${a}"]`), full = "#".repeat(49);
-      assert.equal(await u.p.locator("#stage option").count(), 30); await u.stage(30); assert.deepEqual([(await u.saved()).stage.mask, (await u.saved()).stage.pick], [full, 400]); assert.equal(await u.p.locator("[data-set]").count(), 1);
+      assert.equal(await u.p.locator("#stage option").count(), 30); assert.match(await u.p.locator("footer").innerText(), /v\d+\.\d+\.\d+$/); assert.ok(await u.cell(0).isVisible() && (await u.cls(0))[1] === "v9", "blocked tiles are drawn"); await u.stage(30); assert.deepEqual([(await u.saved()).stage.mask, (await u.saved()).stage.pick], [full, 400]); assert.equal(await u.p.locator("[data-set]").count(), 1);
       // A board a player drew for stage 20 before it was built in stays theirs.
       await u.seed({ stage: { id: 20, pick: 150, mask: G.STAGES[0].mask, pieces: [[1, 2, 1]] }, events: [], det: D0, lang: "zh-Hant" }); assert.match(await u.p.locator("#stage option:checked").innerText(), /第 20 關（已修改）/);
       await u.drag(16, 17); await A("next").click(); await u.p.waitForSelector(".c.best"); let s = await u.saved(); assert.deepEqual([s.stage.id, s.stage.mask, s.det.progress], [21, full, 150]);

@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   // Every third stage gives a key.
+  const VERSION = "1.32.0";                                      // raise it with every release. docs/design.md says how
   const GOALS = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30];
   /* Older saves and links hold goals that are no longer offered, 4, 8, 16 and 20. Take the nearest. */
   const goalOf = v => Number.isInteger(v) && v > 0 ? GOALS.reduce((a, n) => Math.abs(n - v) < Math.abs(a - v) ? n : a) : goal;
@@ -353,7 +354,7 @@
       <div class="row"><button data-a="edit">${t("edit")}</button><button data-a="reset" ${events.length ? "" : "disabled"}>${t("reset")}</button></div>
       <div class="row"><button data-a="fresh">${t("fresh")}</button><button data-a="move">${t("move")}</button></div>
       <p class="small" style="margin-top:12px">${t("detector", { c: g.det.charges, p: g.det.progress, n: Game.need(g.det.earned) })} <button class="link" data-a="det">${t("detEdit")}</button></p>
-      <footer><p>${t("source")}</p><p>${t("credit")} <a href="https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver" target="_blank" rel="noopener">GitHub</a></p></footer>`;
+      <footer><p>${t("source")}</p><p>${t("credit")} <a href="https://github.com/adj-acent/ClashOfCritterTreasureHuntSolver" target="_blank" rel="noopener">GitHub</a></p><p>v${VERSION}</p></footer>`;
     const back = focus && app.querySelector(`[data-a="${focus}"]`);
     if (back) back.focus({ preventScroll: true });
   }

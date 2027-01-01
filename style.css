@@ -32,13 +32,12 @@ h1 { margin: 0; font-size: 17px; } h2 { margin: 0; font-size: 18px; } p { margin
 .note { margin: 10px 0; padding: 8px 12px; border-left: 4px solid var(--accent); background: var(--panel); font-size: 14px; } .note.bad { border-color: var(--alert); }
 .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .c { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--tile); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
-.c.v9 { visibility: hidden; } .c.v1 { background: var(--empty); color: var(--empty-ink); font-weight: 400; } .c.v3 { background: var(--gold); color: var(--on-gold); }
+.c.v9 { background: var(--block); } #board .c.v9 { cursor: default; } .c.v1 { background: var(--empty); color: var(--empty-ink); font-weight: 400; } .c.v3 { background: var(--gold); color: var(--on-gold); }
 .c.v2 { background: repeating-linear-gradient(45deg, var(--stripe-a) 0 5px, var(--stripe-b) 5px 10px); color: var(--on-stripe); }
 .c.best, .buried .c.v2 { box-shadow: inset 0 0 0 3px var(--frame); }
 .buried .c.best, .none .c.best { box-shadow: none; }
 .c.mark::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border: 1px solid #fff; border-radius: 50%; background: var(--mark); }
 .c.good { box-shadow: inset 0 0 0 4px var(--accent); background: var(--pick) !important; color: var(--on-pick); } .c.wrong { box-shadow: inset 0 0 0 4px var(--alert); }
-.edit .c.v9 { visibility: visible; background: var(--block); }
 summary { cursor: pointer; font-size: 13px; padding: 10px 0 4px; }
 .cmp { display: grid; grid-template-columns: 150px 1fr 60px; gap: 8px; align-items: center; margin-top: 4px; font-size: 13px; } .cmp i { height: 12px; border-radius: 3px; background: var(--bar); } .cmp.win { font-weight: 600; } .cmp.win i { background: var(--accent); }
 label.f { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; } label.f input { width: 92px; }
