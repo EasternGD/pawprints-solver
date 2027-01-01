@@ -233,7 +233,7 @@
   function sets() {
     const all = Game.SETS[stage.id];
     if (!all || g.won) return "";
-    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard({ ...stage, pieces: ps }, stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => t("setItem", { s: shape(p), n: p[2] })).join(lang === "en" ? ", " : "、")}</button>`; }).join("")}</div>`;
+    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard({ ...stage, pieces: ps }, stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => t("setItem", { s: shape(p), n: p[2] })).join("<br>")}</button>`; }).join("")}</div>`;
   }
   function wonCard() {
     return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;

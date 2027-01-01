@@ -49,4 +49,4 @@ footer { margin-top: 18px; font-size: 12px; color: var(--sub); } footer a { colo
 .mini { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; width: 36px; margin: 0 auto 4px; } .mini i { aspect-ratio: 1; border-radius: 1px; } .mini i.on { background: var(--accent); }
 .help { list-style: none; margin: 0 0 10px; padding: 0; font-size: 13px; color: var(--sub); } .help b { display: inline-block; min-width: 5em; margin-right: 6px; color: var(--ink); }
 .bar select { flex: 1; min-width: 0; } .pieces .spent { margin-left: auto; color: var(--sub); }
-.sets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; } .sets button { padding: 6px 10px; font-size: 13px; }
+.sets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; } .sets button { padding: 6px 12px; font-size: 13px; line-height: 1.5; }

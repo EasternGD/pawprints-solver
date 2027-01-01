@@ -195,7 +195,7 @@ test("ui", { skip, concurrency: true }, async t => {
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
       const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`), asked = []; let yes = false; u.p.on("dialog", d => { asked.push(d.message()); yes ? d.accept() : d.dismiss(); });
       assert.equal(await u.p.locator("[data-set]").count(), 0, "stage 1 has one set"); await u.stage(2); await u.p.waitForSelector(".c.best");
-      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.match(await u.text(), /2×2 2 個/);
+      assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.equal(await set(0).innerText(), "1×2 - 1 個\n2×2 - 2 個");
       if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets.png" });
       await u.cell(8).click(); await set(1).click(); let s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length, asked.length], [G.SETS[2][1], 1, 0]);
       assert.equal(await set(1).getAttribute("aria-pressed"), "true"); assert.doesNotMatch(await u.p.locator("#stage option:checked").innerText(), /已修改/);
