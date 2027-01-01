@@ -12,17 +12,19 @@ const Game = (() => {
     { id: 6, pick: 20, mask: "..###..|..###..|#######|#######|#######|..###..|..###..", pieces: [[1, 3, 2], [2, 2, 1], [2, 3, 1]] },
     { id: 7, pick: 25, mask: "####...|#####..|######.|#######|.######|..#####|...####", pieces: [[1, 3, 2], [1, 4, 1], [2, 3, 1]] },
     { id: 8, pick: 25, mask: "#######|#######|###.###|##...##|###.###|#######|#######", pieces: [[1, 2, 2], [1, 3, 2], [3, 3, 1]] },
+    { id: 9, pick: 25, mask: "..#####|#######|#####..|#######|..#####|#######|#####..", pieces: [[1, 2, 4], [2, 4, 1]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
   /* The treasure sets seen for each built-in stage. The first is the default.
      Stage 2: the live server, then the Pioneer Server video. */
   const SETS = Object.fromEntries(STAGES.map(s => [s.id, [s.pieces]]));
   SETS[2].push([[1, 3, 2], [2, 2, 1]]);
-  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 8.
+  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 9.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
-  // Estimates. The first four come from the Pioneer Server video. The 5th and
-  // 6th come from the ring in live screenshots: 45 + 340 + 225 is just past 600, and the 10 left plus
-  // 200 fill 107.5 degrees of the next. Later ones are unknown, so the 6th repeats.
-  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700];
+  // Estimates. The first four come from the Pioneer Server video. The next three
+  // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
+  // 107.5 degrees of 700, and after stage 8 the 60 left fill 26 of 800. Later ones are unknown, so the
+  // 7th repeats.
+  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800];
   const need = earned => DETECTOR_NEED[Math.min(earned, DETECTOR_NEED.length - 1)];
 
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -154,11 +156,11 @@ const Game = (() => {
     groups: s.uses.map(u => ({ cells: u.cells.filter(x => s.cell[x] === 0), min: u.left <= 3 && u.cells.length === u.full && !u.wasted ? 1 : 0, max: Math.max(1, 4 - u.left) })) });
 
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
-     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 9 to 24 use the previous
+     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 10 to 24 use the previous
      event's treasures on open boards, so they only show roughly what a later stage is worth. */
   const A = [34.9, 2.05, 2.58, 2.58], B = [30.4, 3.21, 3.90, 3.90], C = [34.2, 2.33, 3.08, 3.08];
   const TYPICAL = [[7.1, 0.41, 0.41, 0.41], [13.3, 1.31, 1.31, 1.31], [19.5, 1.32, 1.41, 1.41], [18.5, 1.35, 1.58, 1.58], [22.8, 2.45, 2.94, 2.94], [19.5, 1.00, 1.24, 1.24],
-    [20.2, 1.39, 1.65, 1.65], [27.5, 2.58, 3.35, 3.35], [30.7, 3.34, 4.03, 4.03], [31.1, 2.92, 3.68, 3.68], [31.5, 2.43, 3.83, 3.83], A,
+    [20.2, 1.39, 1.65, 1.65], [27.5, 2.58, 3.35, 3.35], [26.0, 3.12, 4.13, 4.13], [31.1, 2.92, 3.68, 3.68], [31.5, 2.43, 3.83, 3.83], A,
     [30.4, 3.59, 3.87, 3.87], [26.7, 1.08, 1.31, 1.31], [33.6, 2.45, 3.28, 3.28], B, C, A, B, C, A, B, C, A];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
   const gain = (id, k) => k ? TYPICAL[id - 1][Math.min(3, k)] : 0;
