@@ -10,9 +10,10 @@ const Game = (() => {
     { id: 4, pick: 20, mask: "...#...|..###..|.#####.|#######|#######|#######|.......", pieces: [[1, 2, 1], [1, 3, 2], [2, 3, 1]] },
     { id: 5, pick: 20, mask: "###.###|###.###|###.###|.......|###.###|###.###|###.###", pieces: [[1, 2, 2], [1, 3, 1], [2, 2, 2]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
-  /* The treasure sets seen for a stage, when there is more than one. The first is the default.
+  /* The treasure sets seen for each built-in stage. The first is the default.
      Stage 2: the live server, then the Pioneer Server video. */
-  const SETS = { 2: [STAGES[1].pieces, [[1, 3, 2], [2, 2, 1]]] };
+  const SETS = Object.fromEntries(STAGES.map(s => [s.id, [s.pieces]]));
+  SETS[2].push([[1, 3, 2], [2, 2, 1]]);
   // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 5.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
   const DETECTOR_NEED = [150, 240, 360];
@@ -124,7 +125,7 @@ const Game = (() => {
   }
   /* Is this a board we ship for its number, with any known treasure set? Players can change any stage. */
   const sameBoard = (a, b) => { const key = q => JSON.stringify([q.pick, q.mask, q.pieces.map(String).sort()]); return key(a) === key(b); };
-  const builtIn = s => STAGES.some(q => q.id === s.id && (SETS[q.id] || [q.pieces]).some(pieces => sameBoard({ ...q, pieces }, s)));
+  const builtIn = s => STAGES.some(q => q.id === s.id && SETS[q.id].some(pieces => sameBoard({ ...q, pieces }, s)));
   const tidy = s => ({ id: s.id, pick: s.pick, mask: s.mask, pieces: s.pieces });
   const query = s => ({ cell: s.cell, rem: s.rem, marks: [...s.marks].filter(x => s.cell[x] === 0) });
 
