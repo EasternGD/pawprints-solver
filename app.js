@@ -1,6 +1,9 @@
 "use strict";
 (() => {
-  const GOALS = [4, 8, 12, 16, 20, 24];
+  // Every third stage gives a key. Stage 16 has a big prize of its own.
+  const GOALS = [3, 6, 9, 12, 15, 16, 18, 21, 24];
+  /* Older saves and links hold goals that are no longer offered, 4, 8 and 20. Take the nearest. */
+  const goalOf = v => Number.isInteger(v) && v > 0 ? GOALS.reduce((a, n) => Math.abs(n - v) < Math.abs(a - v) ? n : a) : goal;
   const KEY = "pawprints.v1", D0 = { charges: 0, earned: 0, progress: 0 }, app = document.getElementById("app");
   const copy = o => JSON.parse(JSON.stringify(o));
   let stage = Game.STAGES[0], events = [], det = { ...D0 };       // det is the detector when the stage began
@@ -30,7 +33,7 @@
     d = d || {};
     if (Object.hasOwn(I18N, d.lang)) lang = d.lang;
     if (d.theme === "light") theme = "light";
-    if (GOALS.includes(d.goal)) goal = d.goal;
+    goal = goalOf(d.goal);
     // Keep every part that is still good, and say so when something was not.
     let whole = true;
     const read = r => {
@@ -323,6 +326,10 @@
       <g id="knob"><path d="M100 198v8"/><circle cx="100" cy="208" r="10"/></g></svg>
     <div class="row nudge"><button data-nudge="-5" aria-label="${t("detProgress")} -5">−5</button><input id="dp" aria-label="${t("detProgress")}" type="number" inputmode="numeric" min="0" value="${form.d.progress}"><span id="dialOf"></span><button data-nudge="5" aria-label="${t("detProgress")} +5">+5</button></div>
     ${form.err ? `<p class="note bad">${t(form.err, { n: Game.need(form.d.earned) - 1 })}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveDet">${t("save")}</button></div>`;
+  function goalNote() {
+    const cost = Game.costTo(goal), k = Game.keysBy(goal);
+    return `<p class="small">${cost ? t("goalCost", { k, n: (Math.round(cost / 10) * 10).toLocaleString("en") }) : t("goalKeys", { k })}</p>`;
+  }
   function render() {
     document.documentElement.lang = lang;
     document.documentElement.dataset.theme = theme;
@@ -332,7 +339,7 @@
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
       <div class="bar"><select id="stage" aria-label="${t("stage", { n: "" })}">${Game.PICKS.map((_, i) => i + 1).map(n => `<option value="${n}" ${n === stage.id ? "selected" : ""}>${stageName(n)}</option>`).join("")}${stage.id && !others[0] ? "" : `<option value="0" ${stage.id ? "" : "selected"}>${t("custom")}</option>`}</select><select id="goal" aria-label="${t("goalLabel")}">${GOALS.map(n => `<option value="${n}" ${n === goal ? "selected" : ""}>${t("goal", { n })}</option>`).join("")}</select></div>
-      ${sets()}
+      ${goalNote()}${sets()}
       <ul class="help">${["hintTap", "hintDrag", matchMedia("(pointer:coarse)").matches ? "hintTouch" : "hintMouse"].map(k => { const [a, b] = t(k).split("|"); return `<li><b>${a}</b>${b}</li>`; }).join("")}</ul>
       <div class="grid ${focusOn()}" id="board">${cells()}</div>
       <div class="row"><button data-a="undo" ${events.length ? "" : "disabled"}>${t("undo")}</button></div>${below()}${g.won ? wonCard() : nextCard()}
@@ -574,7 +581,7 @@
     const take = () => {
       const [now, ...rest] = got.records;
       ({ stage, events, det, from } = now); others = Object.fromEntries(rest.map(r => [r.stage.id, r]));
-      if (GOALS.includes(got.goal)) goal = got.goal;
+      goal = goalOf(got.goal);
       form = null; mate = false; note = { k: "loadedAll" }; update();
     };
     const used = records().some(r => r.events.length || !Game.builtIn(r.stage) || r.det.charges || r.det.earned || r.det.progress);

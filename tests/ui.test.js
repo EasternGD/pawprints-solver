@@ -241,10 +241,10 @@ test("ui", { skip, concurrency: true }, async t => {
       const v = await open(phone); assert.ok(!v.p.url().includes("openExternalBrowser")); assert.deepEqual([...u.errors, ...v.errors], []);
     }),
     t.test("several detectors are spread out, and the goal decides what to keep", async () => {
-      const u = await open(); await u.seed({ stage: G.STAGES[4], events: [], det: { charges: 2, earned: 3, progress: 0 }, goal: 4, lang: "zh-Hant" });
+      const u = await open(); await u.seed({ stage: G.STAGES[4], events: [], det: { charges: 2, earned: 3, progress: 0 }, goal: 3, lang: "zh-Hant" });
       await u.p.waitForFunction(() => /這關建議共用 2 次/.test(document.body.innerText), null, { timeout: 15000 }); await u.p.locator("summary").click(); assert.match(await u.text(), /用 1 次：找到第 \d 個後[\s\S]*用 2 次：/);
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/many.png" });
-      await u.seed({ stage: G.STAGES[2], events: [], det: { charges: 1, earned: 1, progress: 0 }, goal: 4, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "4");
+      await u.seed({ stage: G.STAGES[2], events: [], det: { charges: 1, earned: 1, progress: 0 }, goal: 3, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "3"); assert.match(await u.text(), /4 把鑰匙，不用探測器共約 2,010 把/); await u.seed({ stage: G.STAGES[2], events: [], det: D0, goal: 20, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "21", "an old goal moves to the nearest"); assert.match(await u.text(), /28 把鑰匙\n/);
       await u.p.locator("#goal").selectOption("16"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "16"); assert.deepEqual(u.errors, []);
     }),
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {

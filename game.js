@@ -193,6 +193,11 @@ const Game = (() => {
     while (left >= need(n)) left -= need(n++);
     return n;
   }
+  /* A team earns a key at every third stage. Four teams play, each with its own stages. */
+  const TEAMS = 4, keysBy = id => Math.floor(id / 3) * TEAMS;
+  /* Average pickaxes for all teams to clear stage id without a Detector. Null past the known boards. */
+  const costTo = id => id > STAGES.length ? null
+    : TEAMS * STAGES.slice(0, id).reduce((a, s, i) => a + (TYPICAL[i][0] + s.pieces.reduce((b, p) => b + p[0] * p[1] * p[2], 0)) / 2 * s.pick, 0);
   const gain = (id, k) => k ? TYPICAL[id - 1][Math.min(3, k)] : 0;
 
   /* What carrying j detectors out of this stage is worth, in pickaxes, up to the goal stage.
@@ -313,6 +318,6 @@ const Game = (() => {
     }
     return records.length && at === s.length ? { records, goal } : null;
   }
-  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, earnedBy, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare, packAll, unpackAll };
+  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, earnedBy, keysBy, costTo, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare, packAll, unpackAll };
 })();
 if (typeof module !== "undefined") module.exports = Game;

@@ -69,6 +69,10 @@ test("the advice picks the best plan, and needs a real gain", () => {
   assert.deepEqual(d(two, 2, j => 25 * j).plan.plan, [1], "the second use is worth more later");
   const k = d(two, 1, j => 40 * j); assert.deepEqual([k.kind, k.later], ["keep", 40]);
 });
+test("keys and average cost for four teams match the players' table", () => {
+  for (const [id, keys, cost] of [[3, 4, 2020], [6, 8, 6100], [9, 12, 12150], [12, 16, 21950]]) { assert.equal(G.keysBy(id), keys); assert.ok(Math.abs(G.costTo(id) / cost - 1) < 0.01, `${id}: ${G.costTo(id)}`); }
+  assert.equal(G.keysBy(16), 20); assert.equal(G.costTo(18), null);
+});
 test("what a kept detector is worth follows the goal and the supply", () => {
   const v = (id, goal, c, det = { charges: c, earned: 1, progress: 0 }) => { const f = G.carryValue(G.STAGES[id - 1] || { id, pick: G.PICKS[id - 1] }, { closed: 15, det }, goal); return f(c) - f(c - 1); };
   assert.equal(v(4, 4, 1), 0, "nothing after the goal"); assert.ok(v(1, 4, 1) > 6, "stage 1 is the worst place to use it"); assert.ok(v(3, 12, 1) > 0);
