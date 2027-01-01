@@ -45,7 +45,7 @@ test("advice on stage 5: one use waits, two are split, and both match an indepen
   const query = q(5), h = S.heat(query), ask = c => { const a = S.advisor(query, h, c), t0 = performance.now(); while (!a.step(100) && performance.now() - t0 < 8000); return Game.decide(a.opts, c, 20, () => 0); };
   const one = ask(1), two = ask(2);
   assert.deepEqual([one.kind, one.plan.plan], ["wait", [2]]); assert.ok(Math.abs(one.save * 20 - 48) < 10, `saves ${(one.save * 20).toFixed(0)}`);
-  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(two.save > one.save + 0.2, `${two.save.toFixed(2)} vs ${one.save.toFixed(2)}`);
+  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(two.plan.mean < 15.2, `two uses find all five, so about 15 digs: ${two.plan.mean.toFixed(2)}`);
 });
 test("plans never use more detectors than allowed", () => {
   for (const T of [1, 2, 3, 7]) for (const c of [0, 1, 2, 3]) for (const p of S.plans(T, c)) { assert.ok(p.length <= c); assert.ok(p.every((k, i) => k >= 0 && k < T && (!i || k >= p[i - 1])), JSON.stringify([T, c, p])); }

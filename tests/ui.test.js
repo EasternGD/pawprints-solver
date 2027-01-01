@@ -210,6 +210,11 @@ test("ui", { skip, concurrency: true }, async t => {
       const s = await u.p.locator(".next").innerText(); assert.match(s, /100%/); assert.match(s, /我用了探測器/); assert.doesNotMatch(s, /省|先留著|比較|計算中/); assert.ok((await u.cls(32)).includes("best"));
       assert.equal(await u.p.locator("#board").getAttribute("class"), "grid "); assert.deepEqual(u.errors, []);
     }),
+    t.test("a known set brings back an edited stage", async () => {
+      const u = await open(), set = u.p.locator('[data-set="0"]'); await u.seed({ stage: { id: 6, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 1], [1, 3, 1], [1, 4, 1]] }, events: [], det: D0, lang: "zh-Hant" });
+      assert.match(await u.p.locator("#stage option:checked").innerText(), /已修改/); assert.equal(await set.getAttribute("aria-pressed"), "false");
+      await set.click(); await u.p.waitForSelector(".c.best"); assert.deepEqual((await u.saved()).stage, G.STAGES[5]); assert.equal(await u.p.locator("#stage option:checked").innerText(), "第 6 關"); assert.equal(await set.getAttribute("aria-pressed"), "true"); assert.deepEqual(u.errors, []);
+    }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
       const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best"); await u.cell(16).click();
       await u.drag(8, 10); assert.match(await u.text(), /對不上/); assert.equal(await u.p.locator("[data-bomb]").count(), 4);

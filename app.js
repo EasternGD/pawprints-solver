@@ -232,11 +232,12 @@
   /* This stage with every located tile dug. Those digs are certain, and they fill the Detector. */
   const rest = () => g.cell.flatMap((v, i) => v === 2 ? [{ t: "dig", i, free: mate, ...(mate && { mate }) }] : []);
   const finished = () => Game.replay(stage, [...events, ...rest()], det);
-  /* One tap per treasure set known for this stage. */
+  /* One tap per treasure set known for this stage. It brings back the whole built-in board, so it also undoes any edit. */
+  const preset = i => ({ ...copy(Game.STAGES.find(s => s.id === stage.id)), pieces: copy(Game.SETS[stage.id][i]) });
   function sets() {
     const all = Game.SETS[stage.id];
     if (!all || g.won) return "";
-    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard({ ...stage, pieces: ps }, stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => t("setItem", { s: shape(p), n: p[2] })).join("<br>")}</button>`; }).join("")}</div>`;
+    return `<div class="sets"><span class="small">${t("sets")}</span>${all.map((ps, i) => { const on = Game.sameBoard(preset(i), stage); return `<button data-set="${i}" class="${on ? "on" : ""}" aria-pressed="${on}">${ps.map(p => t("setItem", { s: shape(p), n: p[2] })).join("<br>")}</button>`; }).join("")}</div>`;
   }
   function wonCard() {
     return `<section class="card next"><h2>${t("won", { n: g.spent })}</h2><div class="row"><button class="primary" data-a="next">${following() ? t("nextStage") : t("edit")}</button></div></section>`;
@@ -324,7 +325,7 @@
     const d = b.dataset;
     if (d.a) act[d.a]();
     else if (d.map) { form.busy = false; readEditor(); form.s.mask = d.map < Game.STAGES.length ? Game.STAGES[d.map].mask : "#".repeat(49); render(); }
-    else if (d.set) { const s = { ...copy(stage), pieces: copy(Game.SETS[stage.id][d.set]) }; if (!Game.sameBoard(s, stage)) saveBoard(s, {}); }
+    else if (d.set) { const s = preset(d.set); if (!Game.sameBoard(s, stage)) saveBoard(s, {}); }
     else if (d.bomb) push({ t: "bomb", n: +d.bomb });
     else if (d.inc || d.dec) {
       form.busy = false; readEditor();
