@@ -57,7 +57,7 @@ test("marks on a big board stay quick", () => {
   if (a) assert.equal(S.enumerate(query, h.total).n, h.total);
 });
 test("odds after marks follow the detector rule, checked against every way to mark", () => {
-  // Each treasure not found yet gets one random tile until three are marked. Spare marks go to random treasures.
+  // Each treasure left gets one random tile until three are marked. Spare marks go to random treasures.
   const outcomes = ts => {
     const out = new Map();
     (function go(k, pool, left, on, p) {
@@ -69,8 +69,8 @@ test("odds after marks follow the detector rule, checked against every way to ma
   };
   const D = { charges: 1, earned: 1, progress: 0 }, F = { t: "found", i: 16, a: 16, b: 9 };
   for (const [stage, pre] of [[Game.STAGES[0], []], [Game.STAGES[1], []], [Game.STAGES[1], [F]], [Game.STAGES[1], [F, { t: "dig", i: 9 }]], [{ id: 0, pick: 20, mask: Game.STAGES[0].mask, pieces: [[1, 2, 2], [1, 3, 2]] }, []]]) {
-    const s = Game.replay(stage, pre, D), e = S.enumerate({ cell: s.cell, rem: s.rem, marks: [] }, S.heat({ cell: s.cell, rem: s.rem, marks: [] }).total);
-    const all = Array.from({ length: e.n }, (_, i) => Array.from({ length: e.T }, (_, j) => e.pl[e.L[i * e.T + j]])), ways = all.map(l => outcomes(l));
+    const s = Game.replay(stage, pre, D), e = S.enumerate({ cell: s.cell, rem: s.rem, marks: [] }, S.heat({ cell: s.cell, rem: s.rem, marks: [] }).total), known = s.found.map(c => c.filter(x => s.cell[x] === 2)).filter(c => c.length);
+    const all = Array.from({ length: e.n }, (_, i) => Array.from({ length: e.T }, (_, j) => e.pl[e.L[i * e.T + j]])), ways = all.map(l => outcomes([...known, ...l]));
     for (const at of [0, 0.3, 0.7]) {
       const from = ways[Math.floor(at * all.length)], key = [...from.keys()][Math.floor(at * from.size)], h = new Float64Array(49); let sum = 0, n = 0;
       all.forEach((l, i) => { const p = ways[i].get(key) || 0; if (p) { sum += p; n++; for (const x of l.flat()) h[x] += p; } });
@@ -78,10 +78,6 @@ test("odds after marks follow the detector rule, checked against every way to ma
       assert.equal(got.total, n); assert.equal(S.enumerate(query, got.total).n, n); got.h.forEach((v, x) => assert.ok(Math.abs(v - h[x] / sum) < 1e-9, `cell ${x}`));
     }
   }
-});
-test("found treasures need not be dug out before a detector use", () => {
-  const F = { t: "found", i: 16, a: 16, b: 9 }, cost = ev => { const query = q(2, ev), h = S.heat(query), e = S.enumerate(query, h.total); return Array.from({ length: 50 }, () => S.simulate(e, h.h, [0], Math.random)); };
-  assert.ok(cost([F]).every(n => n === 9)); assert.ok(cost([F, { t: "dig", i: 9 }]).every(n => n === 8), "the same digs, minus the one already made");
 });
 test("one use finds three treasures, so two uses never dig an empty tile on six or fewer", () => {
   const query = q(6), e = S.enumerate(query, S.heat(query).total), h = S.heat(query).h;

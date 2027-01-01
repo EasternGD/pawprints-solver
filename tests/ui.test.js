@@ -79,9 +79,10 @@ test("ui", { skip, concurrency: true }, async t => {
       const u = await open(), ring = x => u.cell(x).evaluate(e => getComputedStyle(e).boxShadow !== "none");
       const d = { stage: { id: 0, pick: 15, mask: ".......|.#####.|.#####.|.##.##.|.#####.|.#####.|.......".replaceAll("|", ""), pieces: [[1, 3, 2], [2, 2, 1]] }, events: [{ t: "found", i: 16, a: 8, b: 16 }], det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" };
       await u.p.evaluate(v => localStorage.setItem("pawprints.v1", JSON.stringify(v)), d); await u.p.reload();
+      await u.p.waitForFunction(() => /先挖完有 ⛏ 的 3 格/.test(document.body.innerText));
+      assert.ok(await ring(8)); assert.ok(!await u.p.locator(".c.best").first().evaluate(e => getComputedStyle(e).boxShadow !== "none"));
+      for (const x of [8, 9, 15]) await u.cell(x).click();
       await u.p.waitForFunction(() => document.querySelector(".next h2").textContent === "用探測器");
-      assert.ok(!await ring(8), "found tiles can wait"); assert.ok(!await u.p.locator(".c.best").first().evaluate(e => getComputedStyle(e).boxShadow !== "none"));
-      await u.p.locator('[data-a="use"]').click(); assert.match(await u.text(), /還有 3 格/); assert.match(await u.text(), /還沒找到的寶藏上/);
     }),
     t.test("dark by default, light on request, readable in both", async () => {
       const u = await open(), bg = () => u.p.evaluate(() => getComputedStyle(document.body).backgroundColor);

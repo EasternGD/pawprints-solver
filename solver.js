@@ -9,7 +9,7 @@
      groups the same cells by detector use, [{ cells, min, max }, ...]. min and max say how many
             of them one hidden treasure can hold
 
-   A detector marks three different treasures not found yet, one random tile each. With fewer left
+   A detector marks three different treasures, one random tile each. With fewer than three left
    every one gets a mark and the spare marks go to random ones.
 
    heat() is adapted from dpSolve() in ClashOfCritterTreasureHuntSolver.
@@ -185,8 +185,8 @@ function createSolver() {
   }
 
   /* Play one random layout to the end. Dig the likeliest cell each time, and spend one
-     detector at each entry of `plan`: once that many of the unlocated treasures are found.
-     Returns the number of paid digs. */
+     detector at each entry of `plan`: once that many of the unlocated treasures are found and
+     dug out. Returns the number of paid digs. */
   function simulate(e, rootHeat, plan, rng) {
     const { T, L, pl, cover } = e, rnd = k => Math.floor(rng() * k);
     const owner = (l, x) => { const u = cover[x], o = l * T; for (let j = 0; j < T; j++) if (u[L[o + j]]) return L[o + j]; return -1; };
@@ -214,7 +214,7 @@ function createSolver() {
     };
     const closed = f => { const r = []; for (let x = 0; x < M; x++) if ((cell[x] === 0 || cell[x] === 2) && f(x)) r.push(x); return r; };
 
-    /* One detector use. Only treasures not found yet get marks, so nothing has to be dug out first. */
+    /* One detector use. Every located treasure is dug out by now, so only hidden ones get marks. */
     const detect = () => {
       const left = [], on = new Uint8Array(M);
       for (let j = 0; j < T; j++) { const p = L[truth * T + j]; if (cell[pl[p][0]] === 0) left.push(pl[p].slice()); }
@@ -242,7 +242,12 @@ function createSolver() {
     };
 
     for (;;) {
-      if (used < plan.length && found >= plan[used] && found < T) { used++; detect(); }
+      if (used < plan.length && found >= plan[used] && found < T) {
+        const b = cell.indexOf(2);
+        if (b >= 0) { paid++; open(b); continue; }
+        used++;
+        detect();
+      }
       if (found === T) return paid + closed(isT).length;
       let h = rootHeat;
       if (S !== e.all) {

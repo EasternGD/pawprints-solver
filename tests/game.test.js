@@ -67,8 +67,7 @@ test("boards too rich to simulate: k uses start once 3k treasures are left", () 
 test("each detector use knows how many marks one treasure can hold", () => {
   const F = { t: "found", i: 24, a: 24, b: 25 }, use = (n, ...xs) => [{ t: "use", n }, ...xs.map(i => ({ t: "mark", i }))], g = ev => { const s = G.replay(st(1), ev, D0); assert.ok(s); return G.query(s).groups.map(u => [u.cells.length, u.min, u.max]); };
   assert.deepEqual(g(use(3, 10, 16, 32)), [[3, 1, 1]]); assert.deepEqual(g(use(3, 10, 16)), [[2, 0, 1]], "still marking");
-  for (const pre of [[F], [F, { t: "dig", i: 25 }]]) assert.deepEqual(g([...pre, ...use(3, 10, 17, 32)]), [[3, 1, 2]], "two left share three, dug out or not");
-  assert.deepEqual(g([F, ...use(3, 25, 10, 32)]), [[2, 0, 2]], "a mark on a found treasure still records");
+  assert.deepEqual(g([F, ...use(3, 25, 10, 32)]), [[2, 1, 1]], "a buried treasure takes one mark"); assert.deepEqual(g([F, { t: "dig", i: 25 }, ...use(3, 10, 17, 32)]), [[3, 1, 2]], "two left share three");
 });
 test("correcting the detector changes nothing else", () => {
   const ev = [{ t: "found", i: 24, a: 24, b: 25 }, { t: "empty", i: 10 }], a = G.replay(st(1), ev, D0), b = G.replay(st(1), [...ev, { t: "det", charges: 3, earned: 0, progress: 10 }], D0);
@@ -136,4 +135,8 @@ test("a recorded tile can change between dug by the player and opened by a bomb"
   assert.deepEqual(at(flip(flip(log, 16), 16)), at(log), "and back");
   const bombed = [E(16), { t: "bomb", n: 1 }, E(18, { free: true })]; assert.deepEqual(flip(bombed, 16).map(e => e.t), ["empty", "empty"]); assert.deepEqual(at(flip(bombed, 16)), [0, 0]); assert.deepEqual(at(flip(bombed, 18)), [30, 60]);
   assert.equal(flip(log, 10), null, "still buried"); assert.equal(flip(log, 40), null); assert.equal(flip([E(16, { free: true, mate: true })], 16), null, "the teammate's dig");
+});
+test("a mark on a found treasure, as seen on stage 9, costs one of the three", () => {
+  const D = { charges: 1, earned: 6, progress: 60 }, found = [{ t: "found", i: 10, a: 10, b: 11 }, { t: "found", i: 24, a: 24, b: 25 }], use = [{ t: "use", n: 3 }, ...[25, 31, 38].map(i => ({ t: "mark", i }))];
+  const q = G.query(G.replay(st(9), [...found, ...use], D)); assert.deepEqual(q.groups, [{ cells: [31, 38], min: 0, max: 1 }]);
 });
