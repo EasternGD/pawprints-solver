@@ -321,6 +321,25 @@
     if (back) back.focus({ preventScroll: true });
   }
 
+  /* A question over the page. In-app browsers silently block confirm() and prompt(), which then
+     look like a cancel. Without yes it only shows text, and url adds a field to copy from. */
+  function ask(text, yes, no = () => {}, url) {
+    const el = document.createElement("div"), back = document.activeElement;
+    el.className = "ask";
+    el.innerHTML = `<div class="card" role="alertdialog" aria-modal="true"><p></p>${url ? `<input readonly>` : ""}<div class="row">${yes ? `<button data-no>${t("cancel")}</button><button class="primary" data-yes>${t("ok")}</button>` : `<button data-no>${t("close")}</button>`}</div></div>`;
+    el.querySelector("p").textContent = text;
+    el.firstChild.setAttribute("aria-label", text);
+    const end = f => { el.remove(); if (back && back.isConnected) back.focus({ preventScroll: true }); f(); };
+    el.addEventListener("click", e => { if (e.target.closest("[data-yes]")) end(yes); else if (e.target === el || e.target.closest("[data-no]")) end(no); });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Escape") end(no);
+      if (e.key === "Tab") { const all = [...el.querySelectorAll("button, input")], i = all.indexOf(document.activeElement); e.preventDefault(); all[(i + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus(); }
+    });
+    document.body.append(el);
+    const f = el.querySelector("input");
+    if (f) { f.value = url; f.focus(); f.select(); } else el.querySelector("button").focus();
+  }
+
   /* ---- actions ---- */
   // The parameter makes LINE open the link in the phone's own browser.
   const link = () => location.href.split(/[?#]/)[0] + "?openExternalBrowser=1#b=" + Game.share(stage, events);
@@ -329,8 +348,7 @@
   function saveBoard(s, f) {
     if (f.fresh) { go(s); return; }
     const kept = !!Game.replay(s, events, det);
-    if (!kept && !confirm(t("editAsk"))) { f.busy = false; if (form) readEditor(); render(); return; }
-    if (!kept) { restart(s); return; }
+    if (!kept) { ask(t("editAsk"), () => restart(s), () => { f.busy = false; if (form) readEditor(); render(); }); return; }
     stage = s; form = null; note = null; update();
   }
   const number = v => v === "" ? NaN : Math.round(+v);
@@ -342,14 +360,14 @@
     flip() { const log = Game.flipBomb(stage, events, det, picked); if (log) { events = log; note = null; update(); } },
     next() { const n = following(); if (n) { events = [...events, ...rest()]; update(); visit(n); } else act.edit(); },
     reset() {
-      if (confirm(t("resetAsk"))) restart(stage);
+      ask(t("resetAsk"), () => restart(stage));
     },
     edit() { form = { s: copy(stage) }; render(); },
     det() { form = { d: { ...g.det } }; render(); },
     cancel() { form = null; stale = null; render(); },
     async share() {
       const u = link();
-      try { await navigator.clipboard.writeText(u); note = { k: "copied" }; render(); } catch { prompt(t("copyFail"), u); }
+      try { await navigator.clipboard.writeText(u); note = { k: "copied" }; render(); } catch { ask(t("copyFail"), null, undefined, u); }
     },
     saveStage() {
       readEditor();
@@ -458,8 +476,8 @@
     if (!got) { note = { k: "badLink", bad: true }; return; }
     check(got.stage, r => {
       if (r !== "ok") { note = { k: "badLink", bad: true }; render(); return; }
-      if (holds(got.stage) && !confirm(t("replace"))) return;
-      replace(got.stage, got.events); note = { k: "loaded" }; render();
+      const take = () => { replace(got.stage, got.events); note = { k: "loaded" }; render(); };
+      if (holds(got.stage)) ask(t("replace"), take); else take();
     });
   }
   addEventListener("hashchange", () => { openLink(); if (!form) render(); });

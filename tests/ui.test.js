@@ -12,6 +12,8 @@ test("ui", { skip, concurrency: true }, async t => {
   const open = async (opt = {}, url = URL0) => {
     const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, locale: "zh-TW", ...opt }), p = await ctx.newPage(), errors = [];
     p.setDefaultTimeout(6000); p.on("pageerror", e => errors.push(String(e)));
+    // In-app browsers block the browser's own dialogs, so the page must never rely on them.
+    await p.addInitScript(() => { window.confirm = () => false; window.prompt = () => null; });
     await p.goto(url); await p.waitForSelector(".c.best");
     const o = { p, ctx, errors, box: async x => { for (;;) { const b = await o.cell(x).boundingBox(); if (b) return b; } },   // the board may be mid-redraw
       cell: x => p.locator(`#board [data-x="${x}"]`), cls: async x => (await o.cell(x).getAttribute("class")).split(" "),
@@ -19,6 +21,9 @@ test("ui", { skip, concurrency: true }, async t => {
       until: async f => { for (let i = 0; i < 60 && !f(); i++) await p.waitForTimeout(50); assert.ok(f()); },
       saved: () => p.evaluate(() => JSON.parse(localStorage.getItem("pawprints.v1"))), stage: n => p.locator("#stage").selectOption(String(n)), text: () => p.locator("main").innerText(),
       drag: async (...xs) => { for (const [i, x] of xs.entries()) { const b = await o.box(x); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 }); if (!i) await p.mouse.down(); } await p.mouse.up(); } };
+    /* Answer the page's question. Returns its text. */
+    o.answer = async yes => { const text = await p.locator(".ask p").innerText(); await p.locator(yes ? ".ask [data-yes]" : ".ask [data-no]").click(); assert.equal(await p.locator(".ask").count(), 0); return text; };
+    o.calm = async () => assert.equal(await p.locator(".ask").count(), 0, "nothing asked");
     return o;
   };
   const phone = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true };
@@ -156,7 +161,7 @@ test("ui", { skip, concurrency: true }, async t => {
       await fix("", "0", "5"); assert.match(await u.p.locator(".note").innerText(), /次數/); await A("cancel").click();
       await fix("0", "-1", "5"); assert.match(await u.p.locator(".note").innerText(), /次數/); await A("cancel").click();
       await fix("0", "0", "150"); assert.match(await u.p.locator(".note").innerText(), /0 到 149/); await A("cancel").click();
-      u.p.on("dialog", d => d.accept()); await A("reset").click(); assert.deepEqual((await u.saved()).det, { charges: 0, earned: 0, progress: 5 }, "a correction outlives a restart");
+      await A("reset").click(); await u.answer(true); assert.deepEqual((await u.saved()).det, { charges: 0, earned: 0, progress: 5 }, "a correction outlives a restart");
       assert.deepEqual(u.errors, []);
     }),
     t.test("stage 1 keeps the detector for a later stage", async () => {
@@ -193,16 +198,16 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.locator("#goal").selectOption("16"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "16"); assert.deepEqual(u.errors, []);
     }),
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
-      const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`), asked = []; let yes = false; u.p.on("dialog", d => { asked.push(d.message()); yes ? d.accept() : d.dismiss(); });
+      const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`);
       const look = async b => [await b.locator(".tre").evaluateAll(es => es.map(e => [e.getAttribute("aria-label"), e.children.length])), (await b.innerText()).match(/剩 \d+ \/ \d+|\d+ 個|✓ 找齊/g)];
       assert.deepEqual(await look(set(0)), [[["1×2", 2]], ["剩 3 / 3"]]); await u.stage(4); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["1×3", 3], ["2×3", 6]], ["剩 1 / 1", "剩 2 / 2", "剩 1 / 1"]]); await u.drag(17, 24, 31); assert.deepEqual((await look(set(0)))[1], ["剩 1 / 1", "剩 1 / 2", "剩 1 / 1"]); await u.p.locator('[data-a="undo"]').click(); if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets4.png" }); await u.stage(2); await u.p.waitForSelector(".c.best");
       assert.equal(await set(0).getAttribute("aria-pressed"), "true"); assert.deepEqual(await look(set(0)), [[["1×2", 2], ["2×2", 4]], ["剩 1 / 1", "剩 2 / 2"]]); assert.deepEqual((await look(set(1)))[1], ["2 個", "1 個"]);
       if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/sets.png" });
-      await u.cell(8).click(); await set(1).click(); let s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length, asked.length], [G.SETS[2][1], 1, 0]);
+      await u.cell(8).click(); await set(1).click(); let s = await u.saved(); await u.calm(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][1], 1]);
       assert.equal(await set(1).getAttribute("aria-pressed"), "true"); assert.doesNotMatch(await u.p.locator("#stage option:checked").innerText(), /已修改/);
       await set(0).click(); await u.p.waitForSelector(".c.best"); await u.drag(16, 9); assert.equal((await u.saved()).events.length, 2);
-      await set(1).click(); assert.equal(asked.length, 1); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][0], 2], "refused, nothing changes");
-      yes = true; await set(1).click(); await u.p.waitForSelector(".c.best"); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][1], 0]); assert.deepEqual(u.errors, []);
+      await set(1).click(); await u.answer(false); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][0], 2], "refused, nothing changes");
+      await set(1).click(); await u.answer(true); await u.p.waitForSelector(".c.best"); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][1], 0]); assert.deepEqual(u.errors, []);
     }),
     t.test("a certain tile is dug first, with no Detector advice", async () => {
       // The board from a player's screenshot: one 2x2 left, and tile 32 is in every layout.
@@ -243,15 +248,18 @@ test("ui", { skip, concurrency: true }, async t => {
       const v = await open({}, URL0 + "#b=" + G.share(G.STAGES[1], [{ t: "use", n: 3 }, { t: "mark", i: 8 }])); await v.p.waitForSelector(".note");
       assert.match(await v.text(), /已載入/); assert.match(await v.text(), /還有 2 格/);
     }),
+    t.test("a link that cannot be copied is shown to copy by hand", async () => {
+      const u = await open(phone); await u.p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("blocked"); } } }); });
+      await u.p.locator('[data-a="share"]').tap(); assert.match(await u.p.locator(".ask input").inputValue(), /#b=/); await u.p.keyboard.press("Escape"); await u.calm(); assert.deepEqual(u.errors, []);
+    }),
     t.test("older custom boards and links: replaced only after asking", async () => {
-      const custom = { id: 0, pick: 35, mask: "#".repeat(49), pieces: [[2, 2, 3]] }, u = await open(), asked = []; await u.seed({ stage: custom, events: [], det: D0, lang: "zh-Hant" });
-      u.p.on("dialog", d => { asked.push(d.message()); d.dismiss(); });
+      const custom = { id: 0, pick: 35, mask: "#".repeat(49), pieces: [[2, 2, 3]] }, u = await open(); await u.seed({ stage: custom, events: [], det: D0, lang: "zh-Hant" });
       await u.stage(1); const link = h => u.p.evaluate(v => { location.hash = v; }, "#b=" + G.share(h, []));
-      await link({ ...custom, pick: 20 }); await u.until(() => asked.length === 1); await link(G.STAGES[2]); await u.p.waitForFunction(() => document.querySelector("#stage").value === "3"); assert.equal(asked.length, 1, "nothing lost, nothing asked");
+      await link({ ...custom, pick: 20 }); assert.match(await u.answer(false), /取代/); await link(G.STAGES[2]); await u.p.waitForFunction(() => document.querySelector("#stage").value === "3"); await u.calm();
       await u.stage(0); assert.equal((await u.saved()).stage.pick, 35);
     }),
     t.test("stages without data: choose the board, dig, go on; editing keeps a fitting record", async () => {
-      const u = await open(), A = a => u.p.locator(`[data-a="${a}"]`), asked = []; let yes = false; u.p.on("dialog", d => { asked.push(d.message()); yes ? d.accept() : d.dismiss(); });
+      const u = await open(), A = a => u.p.locator(`[data-a="${a}"]`);
       assert.equal(await u.p.locator("#stage option").count(), 24); await u.stage(5); await u.stage(20); assert.match(await u.text(), /第 20 關：選盤面/); assert.equal(await u.p.inputValue("#pick"), "150");
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/fresh.png" });
       await A("cancel").click(); assert.equal((await u.saved()).stage.id, 5, "cancel stays"); await u.stage(20);
@@ -261,18 +269,17 @@ test("ui", { skip, concurrency: true }, async t => {
       s = await u.saved(); assert.deepEqual([s.stage.id, s.events.length, s.det.progress], [20, 2, 0]); assert.match(await u.text(), /通關/);
       await A("next").click(); await u.p.locator('[data-inc="0"]').click(); await A("saveStage").click(); await u.p.waitForSelector(".c.best"); assert.deepEqual([(await u.saved()).stage.id, (await u.saved()).det.progress], [21, 150]);
       await u.stage(20); await A("edit").click(); await u.p.fill("#pick", "30"); await A("saveStage").click(); await u.p.waitForSelector("#board"); assert.equal((await u.saved()).events.length, 2); assert.match(await u.text(), /60 把/);
-      await A("edit").click(); await u.p.locator('.edit [data-x="17"]').click(); await A("saveStage").click(); await u.until(() => asked.length === 1); assert.match(asked[0], /對不上/); assert.equal((await u.saved()).events.length, 2);
-      yes = true; await A("saveStage").click(); await u.p.waitForSelector(".c.best"); assert.deepEqual([(await u.saved()).events.length, (await u.saved()).stage.mask[17]], [0, "."]);
+      await A("edit").click(); await u.p.locator('.edit [data-x="17"]').click(); await A("saveStage").click(); assert.match(await u.answer(false), /對不上/); assert.equal((await u.saved()).events.length, 2);
+      await A("saveStage").click(); await u.answer(true); await u.p.waitForSelector(".c.best"); assert.deepEqual([(await u.saved()).events.length, (await u.saved()).stage.mask[17]], [0, "."]);
       await u.stage(1); await A("edit").click(); await u.p.fill("#pick", "16"); await A("saveStage").click(); await u.p.waitForSelector("#stage"); assert.match(await u.p.locator("#stage option:checked").innerText(), /第 1 關（已修改）/); assert.deepEqual(u.errors, []);
     }),
     t.test("switching stages keeps every record, and the detector follows fixes", async () => {
-      const u = await open(), det = () => u.p.evaluate(() => /探測器 (.*?) 把/.exec(document.body.innerText)[1]), n = async () => (await u.saved()).events.length; let asked = 0;
-      u.p.on("dialog", d => { asked++; d.accept(); });
+      const u = await open(), det = () => u.p.evaluate(() => /探測器 (.*?) 把/.exec(document.body.innerText)[1]), n = async () => (await u.saved()).events.length;
       await u.cell(10).click(); await u.stage(2); assert.equal(await det(), "0 次，下一次 30/150"); await u.cell(16).click(); assert.equal(await det(), "0 次，下一次 60/150");
       await u.stage(1); assert.deepEqual([await n(), await det()], [1, "0 次，下一次 30/150"]); await u.stage(2); assert.deepEqual([await n(), await det()], [1, "0 次，下一次 60/150"], "no double count");
       await u.stage(1); await u.cell(24).click(); await u.stage(2); assert.equal(await det(), "0 次，下一次 90/150", "a change in stage 1 reaches stage 2");
-      await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await n(), 1); await u.stage(1); assert.equal(await n(), 2); assert.equal(asked, 0);
-      await u.p.locator('[data-a="reset"]').click(); assert.deepEqual([asked, await n()], [1, 0]); await u.stage(2); assert.deepEqual([await n(), await det()], [1, "0 次，下一次 30/150"]);
+      await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await n(), 1); await u.stage(1); assert.equal(await n(), 2); await u.calm();
+      await u.p.locator('[data-a="reset"]').click(); await u.answer(false); assert.equal(await n(), 2, "refused"); await u.p.locator('[data-a="reset"]').click(); await u.answer(true); assert.equal(await n(), 0); await u.stage(2); assert.deepEqual([await n(), await det()], [1, "0 次，下一次 30/150"]);
       await u.p.locator('[data-a="undo"]').click(); await u.p.locator('[data-a="det"]').click(); await u.p.fill("#dp", "77"); await u.p.locator('[data-a="saveDet"]').click();
       await u.stage(1); await u.stage(2); assert.equal(await det(), "0 次，下一次 77/150", "a typed value stays"); assert.deepEqual(u.errors, []);
     }),

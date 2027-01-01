@@ -53,3 +53,5 @@ footer { margin-top: 18px; font-size: 12px; color: var(--sub); } footer a { colo
 .c.picked { outline: 3px solid var(--frame); outline-offset: -3px; }
 .set.own { border: 1px dashed var(--line); border-radius: 10px; } .sets .spent { margin-left: auto; font-size: 13px; color: var(--sub); }
 .set .n { font-weight: 400; color: var(--sub); } .set .n b { color: var(--ink); font-size: 14px; } .set .done { opacity: .7; } .set span:has(+ .done) { opacity: .35; }
+.ask { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / .6); }
+.ask .card { width: 100%; max-width: 360px; margin: 0; } .ask p { margin: 0 0 12px; } .ask input { width: 100%; }
