@@ -142,3 +142,4 @@ test("two marks of one use may share a treasure, as seen on stage 11", () => {
   const h = createSolver().heat(G.query(s)); assert.ok(h.total > 0);
   for (const x of [0, 7, 14, 8, 15, 22]) assert.ok(h.h[x] > 1 - 1e-9, `tile ${x} is certain`);
 });
+test("the count earned by a stage matches a live player", () => assert.deepEqual([1, 9, 12, 13, 14, 15, 16].map(G.earnedBy), [0, 6, 8, 9, 10, 11, 12]));

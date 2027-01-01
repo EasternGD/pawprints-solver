@@ -182,6 +182,14 @@ const Game = (() => {
     [19.3, 0.95, 1.46, 1.64], [25.8, 1.96, 2.77, 3.29], [24.1, 2.32, 3.73, 3.96], [22.3, 1.42, 1.79, 2.05], [24, 0.78, 1.41, 1.43], [30.3, 1.41, 2.07, 2.34],
     [16.2, 0.06, 0.10, 0.11], [17.2, 0.81, 1.48, 1.58], [24.5, 1.63, 2.36, 2.69], [23.0, 1.29, 1.75, 1.95], B, C, A, B, C, A, B, C];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
+  /* About how many Detectors a player has earned when stage id begins, using one in each stage.
+     Right for all six stages (9 and 12 to 16) where one live player's count is known. */
+  function earnedBy(id) {
+    let n = 0, left = 0;
+    for (let i = 0; i < id - 1; i++) left += (TYPICAL[i][0] - TYPICAL[i][1]) * PICKS[i];
+    while (left >= need(n)) left -= need(n++);
+    return n;
+  }
   const gain = (id, k) => k ? TYPICAL[id - 1][Math.min(3, k)] : 0;
 
   /* What carrying j detectors out of this stage is worth, in pickaxes, up to the goal stage.
@@ -253,6 +261,6 @@ const Game = (() => {
       return replay(s, events, { charges: 0, earned: 0, progress: 0 }) ? { stage: tidy(s), events } : null;
     } catch { return null; }
   }
-  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
+  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, earnedBy, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
 })();
 if (typeof module !== "undefined") module.exports = Game;

@@ -46,6 +46,29 @@ test("ui", { skip, concurrency: true }, async t => {
       assert.equal((await u.saved()).events.length, 0);
       assert.deepEqual(u.errors, []);
     }),
+    t.test("the Detector ring is turned to match the game", async () => {
+      for (const opt of [{}, phone]) {
+        const u = await open(opt), A = a => u.p.locator(`[data-a="${a}"]`), val = id => u.p.inputValue(id), s = await u.ctx.newCDPSession(u.p);
+        const at = async part => { const b = await u.p.locator("#dial").boundingBox(), a = part * 2 * Math.PI, r = b.width * .4; return { x: b.x + b.width / 2 - r * Math.sin(a), y: b.y + b.height / 2 + r * Math.cos(a) }; };
+        const turn = async (...parts) => {
+          for (const [i, q] of parts.entries()) { const pt = await at(q); if (opt.hasTouch) await s.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [pt] }); else { await u.p.mouse.move(pt.x, pt.y); if (!i) await u.p.mouse.down(); } }
+          if (opt.hasTouch) await s.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); else await u.p.mouse.up();
+        };
+        await u.seed({ stage: G.STAGES[15], events: [], det: D0, lang: "zh-Hant" }, false); await A("det").click();
+        assert.equal(await val("#de"), "12", "a newcomer at stage 16 gets the usual count"); assert.match(await u.text(), /推估/);
+        await u.p.locator("#dial").scrollIntoViewIfNeeded();
+        await turn(.1, .2, .35); assert.equal(await val("#dp"), "525", "35% of 1500, clockwise from the bottom"); assert.equal(await u.p.locator("#dialOf").textContent(), "/ 1500");
+        await u.p.fill("#de", "11"); assert.equal(await val("#dp"), "420", "the ring stays where it was turned");
+        await u.p.fill("#de", "12"); await u.p.locator('[data-nudge="5"]').click(); assert.equal(await val("#dp"), "530");
+        await turn(.8, .95, .05); assert.equal(await val("#dp"), "1495", "a full ring does not jump to empty");
+        await turn(.2, .05, .95); assert.equal(await val("#dp"), "0");
+        await u.p.fill("#dp", "333"); await u.p.fill("#de", "11"); assert.equal(await val("#dp"), "333", "a typed number stays");
+        await u.p.locator("#dial").focus(); await u.p.keyboard.press("ArrowRight"); assert.equal(await val("#dp"), "338");
+        await u.p.fill("#dc", "2"); assert.equal(await u.p.locator("#dialC").textContent(), "2"); await A("saveDet").click(); assert.deepEqual((await u.saved()).det, { charges: 2, earned: 11, progress: 338 });
+        await A("det").click(); assert.equal(await val("#de"), "11", "a saved count is never replaced"); assert.doesNotMatch(await u.text(), /推估的/);
+        assert.ok(await u.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(u.errors, []);
+      }
+    }),
     t.test("touch: drag, tap, long press, no sideways scroll", async () => {
       const u = await open(phone), s = await u.ctx.newCDPSession(u.p); await u.stage(5); await u.p.waitForSelector(".c.best");
       const mid = async x => { const b = await u.box(x); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };

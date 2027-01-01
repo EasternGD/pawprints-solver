@@ -55,3 +55,8 @@ footer { margin-top: 18px; font-size: 12px; color: var(--sub); } footer a { colo
 .set .n { font-weight: 400; color: var(--sub); } .set .n b { color: var(--ink); font-size: 14px; } .set .done { opacity: .7; } .set span:has(+ .done) { opacity: .35; }
 .ask { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / .6); }
 .ask .card { width: 100%; max-width: 360px; margin: 0; } .ask p { margin: 0 0 12px; } .ask input { width: 100%; }
+.dial { display: block; width: min(300px, 100%); margin: 4px auto 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dial .track, .dial .fill { fill: none; stroke: #2b2d3f; stroke-width: 22; } .dial .fill { stroke: #f8b53d; stroke-width: 12; } .dial .tip { stroke: #fff; stroke-width: 1.5; }
+.dial text { fill: #fff; text-anchor: middle; font-size: 25px; font-weight: 800; }
+#knob path { stroke: var(--accent); stroke-width: 3; } #knob circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.nudge { justify-content: center; } .row.nudge button { flex: 0 0 60px; } .nudge input { width: 92px; text-align: center; } #dialOf { min-width: 3.5em; }

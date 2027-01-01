@@ -298,13 +298,26 @@
       ${Game.SHAPES.map((q, i) => { const p = s.pieces.find(z => shape(z) === shape(q)); return `<div class="step"><span>${icon(q)}${shape(q)}</span><span><button data-dec="${i}" aria-label="${shape(q)} -">−</button><b>${p ? p[2] : 0}</b><button data-inc="${i}" aria-label="${shape(q)} +">+</button></span></div>`; }).join("")}
       ${form.err ? `<p class="note bad">${t(form.err)}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveStage" ${form.busy ? "disabled" : ""}>${t(form.busy ? "checking" : "save")}</button></div></div>`;
   }
-  const detForm = () => `<h1>${t("detEdit")}</h1>${field("detCharges", "dc", form.d.charges, 9999)}${field("detEarned", "de", form.d.earned, 9999)}${field("detProgress", "dp", form.d.progress, 799)}
+  /* The Detector, redrawn to the game's proportions so its parts show where the ring ends. */
+  const DETECTOR = `<path d="M77 34C74 6 84-3 98-3s24 9 21 37z"/><path fill="#a5a3a5" d="M84 27h28v9H84z"/><ellipse cx="98" cy="14" rx="18" ry="13" fill="#e9e7e9"/><ellipse cx="90" cy="9" rx="7" ry="5" fill="#fff"/>
+      <circle cx="99" cy="100" r="71"/><circle cx="99" cy="100" r="67" fill="#a9a7a9"/><path fill="#e9e7e9" d="M99 100L32 96A67 67 0 0 1 130 41z"/><path fill="#fff" d="M99 100L41 66A67 67 0 0 1 72 39z"/><path fill="#8e8c8e" d="M99 100L125 162A67 67 0 0 1 103 167z"/><path fill="#6f6d70" d="M145 130q5-4 11 3q0 5-6 3zM139 139q4-2 6 2q-3 4-6 1z"/>
+      <circle cx="99" cy="100" r="53" fill="#2b2d3f"/><circle cx="99" cy="100" r="46" fill="#4aa12f"/><circle cx="99" cy="100" r="39.5" fill="#3a7a22"/>
+      <path stroke="#86cf63" stroke-width="4.5" d="M85 63v74M110 63v74M62 87.5h74M62 112h74"/><ellipse cx="78" cy="68" rx="10" ry="6" fill="#b9f27c" transform="rotate(-30 78 68)"/><ellipse cx="66" cy="80.5" rx="4.5" ry="3.5" fill="#b9f27c"/>
+      <path fill="#e8645a" stroke="#a92a22" stroke-width="5" stroke-linejoin="round" d="M98 91.5L107.5 107h-19z"/><g fill="#f8c445"><circle cx="115" cy="81" r="4.7"/><circle cx="74" cy="109" r="4.7"/><circle cx="121" cy="122.5" r="4.7"/></g>`;
+  /* The ring fills from the bottom, clockwise. */
+  const detForm = () => `<h1>${t("detEdit")}</h1>${field("detCharges", "dc", form.d.charges, 9999)}${field("detEarned", "de", form.d.earned, 9999)}<p class="small">${t(form.guess ? "detGuess" : "detEarnedHint")}</p>
+    <p style="margin-top:14px"><b>${t("detDial")}</b></p>
+    <svg class="dial" id="dial" viewBox="-20 -20 240 240" role="slider" tabindex="0" aria-label="${t("detProgress")}" aria-valuemin="0">
+      <circle cx="100" cy="100" r="97"/><circle class="track" cx="100" cy="100" r="81"/><circle class="fill" cx="100" cy="100" r="85" pathLength="1" transform="rotate(90 100 100)"/><path class="tip" id="tip" d="M100 178v18"/>
+      ${DETECTOR}<circle cx="128" cy="35" r="25"/><circle cx="128" cy="35" r="21" fill="#ee2f45"/><text id="dialC" x="128" y="44"></text>
+      <g id="knob"><path d="M100 198v8"/><circle cx="100" cy="208" r="10"/></g></svg>
+    <div class="row nudge"><button data-nudge="-5" aria-label="${t("detProgress")} -5">−5</button><input id="dp" aria-label="${t("detProgress")}" type="number" inputmode="numeric" min="0" value="${form.d.progress}"><span id="dialOf"></span><button data-nudge="5" aria-label="${t("detProgress")} +5">+5</button></div>
     ${form.err ? `<p class="note bad">${t(form.err, { n: Game.need(form.d.earned) - 1 })}</p>` : ""}<div class="row"><button data-a="cancel">${t("cancel")}</button><button class="primary" data-a="saveDet">${t("save")}</button></div>`;
   function render() {
     document.documentElement.lang = lang;
     document.documentElement.dataset.theme = theme;
     document.title = t("title");
-    if (form) { app.innerHTML = form.s ? editor() : detForm(); return; }
+    if (form) { app.innerHTML = form.s ? editor() : detForm(); if (!form.s) paintDial(); return; }
     settle();
     const focus = document.activeElement && document.activeElement.dataset.a;
     app.innerHTML = `<div class="bar"><h1>${t("title")}</h1><span><button class="link" data-a="theme">${t(theme === "dark" ? "light" : "dark")}</button>&emsp;<button class="link" data-a="lang">${t("other")}</button></span></div>${noStore ? `<p class="note bad">${t("noStore")}</p>` : ""}
@@ -352,6 +365,60 @@
     stage = s; form = null; note = null; update();
   }
   const number = v => v === "" ? NaN : Math.round(+v);
+
+  /* ---- Detector form ---- */
+  const input = id => document.getElementById(id);
+  const fullRing = () => { const n = number(input("de").value); return Game.need(n >= 0 ? n : 0); };
+  const STEP = 5;                                                // every known cost is a multiple of it
+  /* Move the ring to match the fields. Typing stays as typed. */
+  function paintDial() {
+    const n = fullRing(), p = Math.max(0, Math.min(n, number(input("dp").value) || 0)), el = input("dial");
+    el.querySelector(".fill").style.strokeDasharray = `${p / n} 1`;
+    for (const id of ["tip", "knob"]) input(id).setAttribute("transform", `rotate(${p / n * 360} 100 100)`);
+    input("dialC").textContent = input("dc").value; input("dialOf").textContent = `/ ${n}`;
+    el.setAttribute("aria-valuemax", n - 1); el.setAttribute("aria-valuenow", p);
+  }
+  function setProgress(p) {
+    const n = fullRing();
+    input("dp").value = Math.max(0, Math.min(n - STEP, p));
+    paintDial();
+  }
+  /* Put the ring at a part of the whole. It stays there when the count earned changes what a full ring is. */
+  function turnTo(part) { form.part = part; setProgress(Math.round(part * fullRing() / STEP) * STEP); }
+  function nudge(d) { setProgress((number(input("dp").value) || 0) + d); if (form.part !== undefined) form.part = +input("dp").value / fullRing(); }
+  const polar = e => {
+    const b = input("dial").getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+    return { part: (Math.atan2(-x, y) / (2 * Math.PI) + 1) % 1, far: Math.hypot(x, y) / b.width * 2 };
+  };
+  let turning = null;                                            // the pointer on the ring
+  app.addEventListener("pointerdown", e => {
+    if (!form || form.s || e.button || !e.target.closest("#dial")) return;
+    const { part, far } = polar(e);
+    if (far < .4 || far > 1.05) return;
+    turning = e.pointerId; turnTo(part);
+  });
+  addEventListener("pointermove", e => {
+    if (turning !== e.pointerId || !form || form.s) return;
+    // Past the bottom the ring stops, so a full one does not jump to empty.
+    const { part } = polar(e), was = form.part;
+    turnTo(part - was > .5 ? 0 : was - part > .5 ? 1 : part);
+  });
+  for (const k of ["pointerup", "pointercancel"]) addEventListener(k, e => { if (turning === e.pointerId) turning = null; });
+  app.addEventListener("keydown", e => {
+    const d = e.target.id === "dial" && { ArrowRight: STEP, ArrowUp: STEP, ArrowLeft: -STEP, ArrowDown: -STEP }[e.key];
+    if (d) { e.preventDefault(); nudge(d); }
+  });
+  app.addEventListener("input", e => {
+    if (e.target.id === "dc") paintDial();
+    if (e.target.id === "dp") { form.part = undefined; paintDial(); }
+    if (e.target.id === "de") { if (form.part === undefined) paintDial(); else turnTo(form.part); }
+  });
+  /* Was the count earned typed, or recorded from stage 1? If not, it only covers what this page saw. */
+  function knowsEarned() {
+    const all = [{ stage, events, det, from }, ...Object.values(others)];
+    return !stage.id || all.some(r => r.from === null || r.from === undefined && r.det.earned > 0 || r.events.some(e => e.t === "det"))
+      || Game.PICKS.slice(0, stage.id - 1).every((_, i) => others[i + 1] && others[i + 1].events.length);
+  }
   const act = {
     undo, lang() { lang = lang === "en" ? "zh-Hant" : "en"; save(); render(); },
     theme() { theme = theme === "dark" ? "light" : "dark"; save(); render(); },
@@ -363,7 +430,11 @@
       ask(t("resetAsk"), () => restart(stage));
     },
     edit() { form = { s: copy(stage) }; render(); },
-    det() { form = { d: { ...g.det } }; render(); },
+    det() {
+      const d = { ...g.det }, n = knowsEarned() ? 0 : Game.earnedBy(stage.id), guess = n > d.earned;
+      if (guess) d.earned = n;
+      form = { d, guess }; render();
+    },
     cancel() { form = null; stale = null; render(); },
     async share() {
       const u = link();
@@ -379,7 +450,7 @@
     saveDet() {
       const v = id => document.getElementById(id).value, raw = { charges: v("dc"), earned: v("de"), progress: v("dp") };
       const d = { charges: number(raw.charges), earned: number(raw.earned), progress: number(raw.progress) };
-      if (!Game.validDetector(d)) { form = { d: raw, err: Game.validDetector({ ...d, progress: 0 }) ? "detBad" : "detBadCount" }; render(); return; }
+      if (!Game.validDetector(d)) { form = { ...form, d: raw, err: Game.validDetector({ ...d, progress: 0 }) ? "detBad" : "detBadCount" }; render(); return; }
       form = null;
       // A correction is one more event, so what was already recorded stays as it is.
       if (events.length) push({ t: "det", ...d }); else { det = d; from = null; update(); }
@@ -393,6 +464,7 @@
     if (d.a) act[d.a]();
     else if (d.map) { form.busy = false; readEditor(); form.s.mask = d.map < Game.STAGES.length ? Game.STAGES[d.map].mask : "#".repeat(49); render(); }
     else if (d.set) { const s = preset(d.set); if (!Game.sameBoard(s, stage)) saveBoard(s, {}); }
+    else if (d.nudge) nudge(+d.nudge);
     else if (d.bomb) push({ t: "bomb", n: +d.bomb });
     else if (d.inc || d.dec) {
       form.busy = false; readEditor();
@@ -428,7 +500,7 @@
     else if (Game.opener(events, x)) { picked = x === picked ? null : x; render(); }
   }
   // In-app browsers such as LINE move the whole page on a drag even with touch-action: none.
-  for (const k of ["touchstart", "touchmove"]) app.addEventListener(k, e => { if (e.cancelable && e.target.closest("#board")) e.preventDefault(); }, { passive: false });
+  for (const k of ["touchstart", "touchmove"]) app.addEventListener(k, e => { if (e.cancelable && e.target.closest("#board, #dial")) e.preventDefault(); }, { passive: false });
   app.addEventListener("contextmenu", e => { if (e.target.closest("#board")) e.preventDefault(); });
   app.addEventListener("pointerdown", e => {
     if (form || multi || !e.target.closest("#board")) return;
