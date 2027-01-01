@@ -210,6 +210,14 @@ test("ui", { skip, concurrency: true }, async t => {
       const s = await u.p.locator(".next").innerText(); assert.match(s, /100%/); assert.match(s, /我用了探測器/); assert.doesNotMatch(s, /省|先留著|比較|計算中/); assert.ok((await u.cls(32)).includes("best"));
       assert.equal(await u.p.locator("#board").getAttribute("class"), "grid "); assert.deepEqual(u.errors, []);
     }),
+    t.test("a dug tile can be changed to a bomb's afterwards", async () => {
+      const u = await open({ ...phone, locale: "zh-TW" }), card = u.p.locator('[data-a="flip"]'); await u.seed({ stage: G.STAGES[6], events: [{ t: "empty", i: 16 }, { t: "found", i: 24, a: 22, b: 24 }], det: D0, lang: "zh-Hant" });
+      assert.match(await u.text(), /已花 50 把/); assert.equal(await card.count(), 0); await u.cell(24).tap(); assert.ok((await u.cls(24)).includes("picked")); assert.equal(await card.innerText(), "改成炸彈炸開的");
+      if (process.env.SHOT) await u.p.screenshot({ path: process.env.SHOT + "/flip.png" });
+      await u.cell(24).tap(); assert.equal(await card.count(), 0, "a second tap closes it"); await u.cell(24).tap(); await card.click();
+      assert.match(await u.text(), /已花 25 把/); assert.equal(await card.count(), 0); assert.deepEqual([await u.cls(24), await u.cls(23)].map(c => c[1]), ["v3", "v2"], "the board stays");
+      await u.cell(24).tap(); assert.equal(await card.innerText(), "改成自己挖的"); await card.click(); assert.match(await u.text(), /已花 50 把/); assert.deepEqual(u.errors, []);
+    }),
     t.test("a known set brings back an edited stage", async () => {
       const u = await open(), set = u.p.locator('[data-set="0"]'); await u.seed({ stage: { id: 6, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 1], [1, 3, 1], [1, 4, 1]] }, events: [], det: D0, lang: "zh-Hant" });
       assert.match(await u.p.locator("#stage option:checked").innerText(), /已修改/); assert.equal(await set.getAttribute("aria-pressed"), "false");

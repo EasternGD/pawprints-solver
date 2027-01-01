@@ -128,3 +128,11 @@ test("every known treasure set counts as built in", () => {
   for (const [id, sets] of Object.entries(G.SETS)) for (const pieces of sets) { const s = { ...st(+id), pieces }; assert.ok(G.validStage(s)); assert.ok(G.builtIn(s)); }
   assert.deepEqual(st(2).pieces, G.SETS[2][0]); assert.ok(!G.builtIn({ ...st(2), pieces: [[1, 2, 3]] }));
 });
+test("a recorded tile can change between dug by the player and opened by a bomb", () => {
+  const E = (i, x = {}) => ({ t: "empty", i, ...x }), F = { t: "found", i: 9, a: 8, b: 10 }, at = ev => { const s = G.replay(video2, ev, D0); return [s.spent, s.det.progress]; }, flip = (ev, x) => G.flipBomb(video2, ev, D0, x);
+  const log = [E(16), F, { t: "dig", i: 8 }]; assert.deepEqual(at(log), [45, 60]);
+  assert.deepEqual(at(flip(log, 9)), [30, 45]); assert.deepEqual(at(flip(log, 8)), [30, 45]); assert.deepEqual(at(flip(log, 16)), [30, 30]);
+  assert.deepEqual(at(flip(flip(log, 16), 16)), at(log), "and back");
+  const bombed = [E(16), { t: "bomb", n: 1 }, E(18, { free: true })]; assert.deepEqual(flip(bombed, 16).map(e => e.t), ["empty", "empty"]); assert.deepEqual(at(flip(bombed, 16)), [0, 0]); assert.deepEqual(at(flip(bombed, 18)), [30, 60]);
+  assert.equal(flip(log, 10), null, "still buried"); assert.equal(flip(log, 40), null); assert.equal(flip([E(16, { free: true, mate: true })], 16), null, "the teammate's dig");
+});

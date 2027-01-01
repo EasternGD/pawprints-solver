@@ -8,7 +8,7 @@
   let from;                                                      // the stage det was carried over from. null when the player typed det
   let theme = "dark", lang = /^zh/i.test(navigator.language || "") ? "zh-Hant" : "en";
   let g, odds = null, advice = null;                             // derived state, and the solver's answers for it
-  let goal = 12, mate = false, more = false, note = null, drag = null, form = null;
+  let goal = 12, mate = false, more = false, note = null, picked = null, drag = null, form = null;
   let held = false, stale = null;                                // a pressed pointer, and what waits to be redrawn
   let noStore = false;                                           // storage is off
 
@@ -102,7 +102,7 @@
 
   function update() {
     g = Game.replay(stage, events, det); cancelDrag();
-    odds = advice = null;
+    odds = advice = picked = null;
     save(); render();
     worker.postMessage({ id: ++job, q: Game.query(g), uses: g.det.charges });
   }
@@ -161,6 +161,7 @@
         if (top > 0 && p > top - 1e-9 && g.toFind) cls += " best";
       }
       if (g.marks.has(x) && v !== 3) cls += " mark";
+      if (x === picked) cls += " picked";
       return `<div class="${cls}" data-x="${x}" style="${css}">${text}</div>`;
     }).join("");
   }
@@ -220,6 +221,8 @@
     if (odds && odds.failed) out += `<p class="note bad">${t("tooComplex")}</p>`;
     else if (odds && !odds.total) out += `<p class="note bad">${t("contradiction")}</p>`;
     if (note) out += `<p class="note ${note.bad ? "bad" : ""}" role="status">${t(note.k)}</p>`;
+    const e = picked === null ? null : Game.opener(events, picked);
+    if (e) out += `<section class="card"><b>${t(e.free ? "byBomb" : "byHand")}</b><p class="small">${t("flipHint")}</p><div class="row"><button data-a="flip">${t(e.free ? "toHand" : "toBomb")}</button></div></section>`;
     return out + (g.won ? "" : waiting());
   }
   /* What the board is waiting for before the next dig. */
@@ -292,6 +295,7 @@
     theme() { theme = theme === "dark" ? "light" : "dark"; save(); render(); },
     use() { push({ t: "use", n: Math.min(3, g.hidden || g.closed), free: mate }); },
     mate() { mate = !mate; render(); },
+    flip() { const log = Game.flipBomb(stage, events, det, picked); if (log) { events = log; note = null; update(); } },
     next() { const n = following(); if (n) { events = [...events, ...rest()]; update(); visit(n); } else act.edit(); },
     reset() {
       if (confirm(t("resetAsk"))) restart(stage);
@@ -359,6 +363,7 @@
     else if (v === 2) push({ t: "dig", i: x, free });
     else if (v === 0 && g.marks.has(x)) { note = { k: "markedNotEmpty", bad: true }; render(); }
     else if (v === 0) push({ t: "empty", i: x, free });
+    else if (Game.opener(events, x)) { picked = x === picked ? null : x; render(); }
   }
   // In-app browsers such as LINE move the whole page on a drag even with touch-action: none.
   for (const k of ["touchstart", "touchmove"]) app.addEventListener(k, e => { if (e.cancelable && e.target.closest("#board")) e.preventDefault(); }, { passive: false });

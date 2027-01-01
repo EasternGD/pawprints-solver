@@ -125,6 +125,17 @@ const Game = (() => {
     }
     return log && replay(stage, log, det) ? log : null;
   }
+  /* The player's own event that opened tile x. Null for a closed tile or one the teammate dug. */
+  const opener = (events, x) => { const e = events.findLast(e => e.i === x && (e.t === "empty" || e.t === "found" || e.t === "dig")); return e && !e.mate ? e : null; };
+  /* The log with tile x changed from dug by the player to opened by a bomb, or back. A tile a
+     bomb opened sets off no bomb of its own, so that answer goes. */
+  function flipBomb(stage, events, det, x) {
+    const e = opener(events, x);
+    if (!e) return null;
+    const i = events.indexOf(e), next = events.findIndex((q, j) => j > i && !q.mate && q.t !== "det"), drop = e.t === "empty" && !e.free && next >= 0 && events[next].t === "bomb" ? next : -1;
+    const log = events.map((q, j) => j === i ? { ...q, free: !q.free } : q).filter((_, j) => j !== drop);
+    return replay(stage, log, det) ? log : null;
+  }
   /* The longest part of a damaged log that still makes sense. */
   function salvage(stage, events, det) {
     let n = events.length;
@@ -219,6 +230,6 @@ const Game = (() => {
       return replay(s, events, { charges: 0, earned: 0, progress: 0 }) ? { stage: tidy(s), events } : null;
     } catch { return null; }
   }
-  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, salvage, builtIn, sameBoard, tidy, query, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
+  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
 })();
 if (typeof module !== "undefined") module.exports = Game;
