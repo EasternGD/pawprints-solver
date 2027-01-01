@@ -176,10 +176,12 @@
     return { ...Game.decideByRule(stage, g, events.filter(e => e.t === "use" && !e.free).length, carry), rule: true };
   }
   const advised = () => advice && (advice.opts || advice.rule);
+  /* A certain tile has to be dug anyway and tells more for free, so it comes before any Detector talk. */
+  const sure = () => !!odds && odds.total > 0 && odds.h.some((v, x) => g.cell[x] === 0 && v > 1 - 1e-9);
   /* Which tiles the frame points at, so the board never disagrees with the next step. */
   function focusOn() {
     if (!g.toFind) return "buried";
-    if (!advised() || plan().kind !== "now") return "";
+    if (!advised() || sure() || plan().kind !== "now") return "";
     return g.buried ? "buried" : "none";
   }
   function nextCard() {
@@ -192,7 +194,8 @@
     else {
       const best = odds && odds.total ? Math.max(...odds.h.map((v, x) => g.cell[x] === 0 ? v : 0)) : null;
       head = best === null ? "…" : t("digBest", { p: Math.round(best * 100) });
-      if (advised()) {
+      if (sure()) { if (advice && advice.opts) lines.push(t("estimate", { n: Math.round(plan().plan.mean * stage.pick) })); }
+      else if (advised()) {
         const v = plan(), s = Math.round((v.save || 0) * stage.pick), p = v.plan;
         if (v.kind === "now" && g.buried) { head = t("digFirst", { n: g.buried }); lines.push(t("digFirstWhy")); }
         else if (v.kind === "now") { head = t("useNow"); use = true; }

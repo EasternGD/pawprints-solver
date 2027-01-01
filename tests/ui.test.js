@@ -203,6 +203,13 @@ test("ui", { skip, concurrency: true }, async t => {
       await set(1).click(); assert.equal(asked.length, 1); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][0], 2], "refused, nothing changes");
       yes = true; await set(1).click(); await u.p.waitForSelector(".c.best"); s = await u.saved(); assert.deepEqual([s.stage.pieces, s.events.length], [G.SETS[2][1], 0]); assert.deepEqual(u.errors, []);
     }),
+    t.test("a certain tile is dug first, with no Detector advice", async () => {
+      // The board from a player's screenshot: one 2x2 left, and tile 32 is in every layout.
+      const events = [{ t: "found", i: 16, a: 16, b: 9 }, { t: "found", i: 18, a: 10, b: 18 }, { t: "empty", i: 19 }, { t: "empty", i: 30 }];
+      const u = await open(); await u.seed({ stage: G.STAGES[1], events, det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" }); await u.p.waitForFunction(() => /預估還要/.test(document.querySelector(".next").innerText));
+      const s = await u.p.locator(".next").innerText(); assert.match(s, /100%/); assert.match(s, /我用了探測器/); assert.doesNotMatch(s, /省|先留著|比較|計算中/); assert.ok((await u.cls(32)).includes("best"));
+      assert.equal(await u.p.locator("#board").getAttribute("class"), "grid "); assert.deepEqual(u.errors, []);
+    }),
     t.test("notes leave the bomb and marking prompts in place", async () => {
       const u = await open(); await u.stage(2); await u.p.waitForSelector(".c.best"); await u.cell(16).click();
       await u.drag(8, 10); assert.match(await u.text(), /對不上/); assert.equal(await u.p.locator("[data-bomb]").count(), 4);
