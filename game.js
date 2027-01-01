@@ -9,12 +9,13 @@ const Game = (() => {
     { id: 3, pick: 15, mask: ".......|..#####|..#####|#######|#####..|#####..|.......", pieces: [[1, 2, 3], [3, 3, 1]] },
     { id: 4, pick: 20, mask: "...#...|..###..|.#####.|#######|#######|#######|.......", pieces: [[1, 2, 1], [1, 3, 2], [2, 3, 1]] },
     { id: 5, pick: 20, mask: "###.###|###.###|###.###|.......|###.###|###.###|###.###", pieces: [[1, 2, 2], [1, 3, 1], [2, 2, 2]] },
+    { id: 6, pick: 20, mask: "..###..|..###..|#######|#######|#######|..###..|..###..", pieces: [[1, 3, 2], [2, 2, 1], [2, 3, 1]] },
   ].map(s => ({ ...s, mask: s.mask.replaceAll("|", "") }));
   /* The treasure sets seen for each built-in stage. The first is the default.
      Stage 2: the live server, then the Pioneer Server video. */
   const SETS = Object.fromEntries(STAGES.map(s => [s.id, [s.pieces]]));
   SETS[2].push([[1, 3, 2], [2, 2, 1]]);
-  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 5.
+  // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 6.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
   const DETECTOR_NEED = [150, 240, 360];
   const need = earned => DETECTOR_NEED[Math.min(earned, DETECTOR_NEED.length - 1)];
@@ -48,7 +49,7 @@ const Game = (() => {
      the teammate, so it does not use up the bomb tiles still to record.
      Returns null when the log contradicts itself. Saved data and shared links rely on that. */
   function replay(stage, events, det) {
-    const s = { cell: Array.from(stage.mask, c => c === "#" ? 0 : 9), rem: stage.pieces.map(p => p.slice()), marks: new Set(),
+    const s = { cell: Array.from(stage.mask, c => c === "#" ? 0 : 9), rem: stage.pieces.map(p => p.slice()), marks: new Set(), uses: [],
       found: [], spent: 0, bombs: 0, marking: 0, justMarked: new Set(), askBomb: false, det: { ...det } };
     const pay = (free, k) => {
       if (free) return;
@@ -65,6 +66,8 @@ const Game = (() => {
       if (e.t === "use") {
         if (!int(e.n, 1, 3) || s.marking) return null;
         s.marking = e.n; s.justMarked = new Set();
+        const hidden = s.rem.reduce((a, p) => a + p[2], 0), tiles = s.cell.filter(v => v === 2).length + s.rem.reduce((a, p) => a + p[0] * p[1] * p[2], 0);
+        s.uses.push({ cells: [], left: hidden + s.found.filter(c => c.some(x => s.cell[x] === 2)).length, full: Math.min(3, tiles) });
         if (!e.free) s.det.charges = Math.max(0, s.det.charges - 1);
         continue;
       }
@@ -72,7 +75,7 @@ const Game = (() => {
       const v = s.cell[e.i];
       if (e.t === "mark") {
         if (!s.marking || (v !== 0 && v !== 2) || s.justMarked.has(e.i)) return null;
-        s.marks.add(e.i); s.justMarked.add(e.i); s.marking--; continue;   // another use may mark the same tile again
+        s.marks.add(e.i); s.justMarked.add(e.i); s.uses.at(-1).cells.push(e.i); s.marking--; continue;   // another use may mark the same tile again
       }
       if (e.t === "empty") { if (v !== 0 || s.marks.has(e.i)) return null; s.cell[e.i] = 1; pay(e.free, 2); if (!e.mate) s.askBomb = !e.free; }
       else if (e.t === "found") {
@@ -127,15 +130,18 @@ const Game = (() => {
   const sameBoard = (a, b) => { const key = q => JSON.stringify([q.pick, q.mask, q.pieces.map(String).sort()]); return key(a) === key(b); };
   const builtIn = s => STAGES.some(q => q.id === s.id && SETS[q.id].some(pieces => sameBoard({ ...q, pieces }, s)));
   const tidy = s => ({ id: s.id, pick: s.pick, mask: s.mask, pieces: s.pieces });
-  const query = s => ({ cell: s.cell, rem: s.rem, marks: [...s.marks].filter(x => s.cell[x] === 0) });
+  /* A detector marks three different treasures. With three or fewer left each of them gets one,
+     and spare marks go to random ones. min waits until every mark of that use is recorded. */
+  const query = s => ({ cell: s.cell, rem: s.rem, marks: [...s.marks].filter(x => s.cell[x] === 0),
+    groups: s.uses.map(u => ({ cells: u.cells.filter(x => s.cell[x] === 0), min: u.left <= 3 && u.cells.length === u.full ? 1 : 0, max: Math.max(1, 4 - u.left) })) });
 
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
-     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 6 to 24 use the previous
+     that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 7 to 24 use the previous
      event's treasures on open boards, so they only show roughly what a later stage is worth. */
-  const A = [30.4, 2.46, 3.15, 3.61], B = [34.0, 1.52, 2.30, 2.68], C = [35.1, 1.65, 2.01, 2.27];
-  const TYPICAL = [[7.1, 0.29, 0.41, 0.41], [13.3, 0.82, 1.31, 1.33], [19.5, 0.98, 1.28, 1.36], [18.5, 1.03, 1.42, 1.59], [22.8, 1.88, 2.47, 2.81], [23.3, 1.77, 2.22, 2.50],
-    [21.7, 0.88, 1.41, 1.47], [26.5, 2.14, 2.92, 3.26], [30.7, 2.18, 3.21, 3.63], [30.9, 2.01, 2.85, 3.35], [31.5, 1.72, 2.82, 3.53], C,
-    [30.4, 2.96, 3.19, 3.58], [26.7, 0.69, 1.15, 1.29], [33.4, 1.43, 2.70, 2.82], A, B, C, A, B, C, A, B, C];
+  const A = [34.9, 2.05, 2.58, 2.58], B = [30.4, 3.21, 3.90, 3.90], C = [34.2, 2.33, 3.08, 3.08];
+  const TYPICAL = [[7.1, 0.41, 0.41, 0.41], [13.3, 1.31, 1.31, 1.31], [19.5, 1.32, 1.41, 1.41], [18.5, 1.35, 1.58, 1.58], [22.8, 2.45, 2.94, 2.94], [19.5, 1.00, 1.24, 1.24],
+    [21.7, 1.47, 1.47, 1.47], [26.2, 2.78, 3.17, 3.17], [30.7, 3.34, 4.03, 4.03], [31.1, 2.92, 3.68, 3.68], [31.5, 2.43, 3.83, 3.83], A,
+    [30.4, 3.59, 3.87, 3.87], [26.7, 1.08, 1.31, 1.31], [33.6, 2.45, 3.28, 3.28], B, C, A, B, C, A, B, C, A];
   const USE_COST = 0.1;       // digs a use must save to be worth the trouble, about the simulation's noise
   const gain = (id, k) => k ? TYPICAL[id - 1][Math.min(3, k)] : 0;
 
@@ -164,10 +170,10 @@ const Game = (() => {
     if (plan !== never) return { kind: plan.plan[0] ? "wait" : "now", plan, save: plan.save };
     return { kind: most.save >= 0.2 && carry(c) - carry(c - 1) > 0 ? "keep" : "skip", plan: never, save: most.save, later: carry(c) - carry(c - 1) };
   }
-  /* The same call when there are too many layouts to simulate. On rich boards the best moments
-     were after about a third and two thirds of the treasures. used counts uses in this stage. */
+  /* The same call when there are too many layouts to simulate. One use finds three treasures, so
+     k uses fit best once 3k are left. used counts uses in this stage. */
   function decideByRule(stage, s, used, carry) {
-    const c = s.det.charges, all = stage.pieces.reduce((a, p) => a + p[2], 0), found = all - s.toFind, third = k => Math.round(all * k / 3);
+    const c = s.det.charges;
     if (!c) return { kind: "none" };
     let k = Math.min(3 - used, c);
     if (stage.id) {
@@ -177,8 +183,7 @@ const Game = (() => {
       k = best;
     }
     if (k <= 0) return { kind: "keep" };
-    const when = [[third(2)], [third(1), third(2)], [0, third(1), third(2)]][used + k - 1][used];
-    return found >= when ? { kind: "now" } : { kind: "wait", k: when - found };
+    return s.toFind <= 3 * k ? { kind: "now" } : { kind: "wait", k: s.toFind - 3 * k };
   }
 
   /* Tile color for a chance p: near the background when unlikely, vivid when likely.

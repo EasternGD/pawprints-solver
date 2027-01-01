@@ -34,18 +34,18 @@ test("a contradiction has no layouts", () => {
   const empties = [17, 23].map(i => ({ t: "empty", i }));
   assert.equal(S.heat(q(1, empties)).total, 0);
 });
-test("simulated costs match the Python simulation", () => {
+test("simulated costs match an independent simulation", () => {
   const run = (id, when, n) => { const query = q(id), h = S.heat(query), e = S.enumerate(query, h.total); let t = 0; for (let i = 0; i < n; i++) t += S.simulate(e, h.h, when === Infinity ? [] : [when], Math.random); return t / n; };
-  for (const [id, when, want] of [[1, Infinity, 6.455], [2, Infinity, 11.15], [2, 0, 10.5], [2, 1, 10.43], [3, Infinity, 16.4], [3, 2, 15.4]]) {
+  for (const [id, when, want] of [[1, Infinity, 6.455], [2, Infinity, 11.32], [2, 0, 10], [2, 1, 10.27], [3, Infinity, 16.39], [3, 0, 15.68], [3, 1, 15.08], [3, 2, 15.41]]) {
     const got = run(id, when, 4000);
     assert.ok(Math.abs(got - want) < 0.2, `stage ${id} when ${when}: ${got.toFixed(2)} vs ${want}`);
   }
 });
-test("advice on stage 5: one use waits, two are split, and both match the Python simulation", () => {
+test("advice on stage 5: one use waits, two are split, and both match an independent simulation", () => {
   const query = q(5), h = S.heat(query), ask = c => { const a = S.advisor(query, h, c), t0 = performance.now(); while (!a.step(100) && performance.now() - t0 < 8000); return Game.decide(a.opts, c, 20, () => 0); };
   const one = ask(1), two = ask(2);
-  assert.deepEqual([one.kind, one.plan.plan], ["wait", [3]]); assert.ok(Math.abs(one.save * 20 - 37) < 12, `saves ${(one.save * 20).toFixed(0)}`);
-  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(two.save > one.save + 0.3, `${two.save.toFixed(2)} vs ${one.save.toFixed(2)}`);
+  assert.deepEqual([one.kind, one.plan.plan], ["wait", [2]]); assert.ok(Math.abs(one.save * 20 - 48) < 10, `saves ${(one.save * 20).toFixed(0)}`);
+  assert.equal(two.plan.plan.length, 2); assert.ok(two.plan.plan[0] < two.plan.plan[1]); assert.ok(two.save > one.save + 0.2, `${two.save.toFixed(2)} vs ${one.save.toFixed(2)}`);
 });
 test("plans never use more detectors than allowed", () => {
   for (const T of [1, 2, 3, 7]) for (const c of [0, 1, 2, 3]) for (const p of S.plans(T, c)) { assert.ok(p.length <= c); assert.ok(p.every((k, i) => k >= 0 && k < T && (!i || k >= p[i - 1])), JSON.stringify([T, c, p])); }
@@ -55,4 +55,31 @@ test("marks on a big board stay quick", () => {
   const h = S.heat(query), a = S.advisor(query, h, 1), ms = performance.now() - t0;
   assert.ok(h.total > 0); assert.ok(ms < 5000, `${ms.toFixed(0)} ms`);
   if (a) assert.equal(S.enumerate(query, h.total).n, h.total);
+});
+test("odds after marks follow the detector rule, checked against every way to mark", () => {
+  // Each treasure left gets one random tile until three are marked. Spare marks go to random treasures.
+  const outcomes = ts => {
+    const out = new Map();
+    (function go(k, pool, left, on, p) {
+      if (k === 3 || !left.some(t => t.length)) { const key = [...on].sort((a, b) => a - b).join(); out.set(key, (out.get(key) || 0) + p); return; }
+      const c = pool.length ? pool : left.map((t, i) => t.length ? i : -1).filter(i => i >= 0);
+      for (const i of c) for (const x of left[i]) go(k + 1, pool.filter(j => j !== i), left.map((t, j) => j === i ? t.filter(y => y !== x) : t), [...on, x], p / c.length / left[i].length);
+    })(0, ts.map((_, i) => i), ts, [], 1);
+    return out;
+  };
+  const D = { charges: 1, earned: 1, progress: 0 }, F = { t: "found", i: 16, a: 16, b: 9 };
+  for (const [stage, pre] of [[Game.STAGES[0], []], [Game.STAGES[1], []], [Game.STAGES[1], [F]], [Game.STAGES[1], [F, { t: "dig", i: 9 }]], [{ id: 0, pick: 20, mask: Game.STAGES[0].mask, pieces: [[1, 2, 2], [1, 3, 2]] }, []]]) {
+    const s = Game.replay(stage, pre, D), e = S.enumerate({ cell: s.cell, rem: s.rem, marks: [] }, S.heat({ cell: s.cell, rem: s.rem, marks: [] }).total), known = s.found.map(c => c.filter(x => s.cell[x] === 2)).filter(c => c.length);
+    const all = Array.from({ length: e.n }, (_, i) => Array.from({ length: e.T }, (_, j) => e.pl[e.L[i * e.T + j]])), ways = all.map(l => outcomes([...known, ...l]));
+    for (const at of [0, 0.3, 0.7]) {
+      const from = ways[Math.floor(at * all.length)], key = [...from.keys()][Math.floor(at * from.size)], h = new Float64Array(49); let sum = 0, n = 0;
+      all.forEach((l, i) => { const p = ways[i].get(key) || 0; if (p) { sum += p; n++; for (const x of l.flat()) h[x] += p; } });
+      const ms = key.split(",").map(Number), query = Game.query(Game.replay(stage, [...pre, { t: "use", n: ms.length }, ...ms.map(i => ({ t: "mark", i }))], D)), got = S.heat(query);
+      assert.equal(got.total, n); assert.equal(S.enumerate(query, got.total).n, n); got.h.forEach((v, x) => assert.ok(Math.abs(v - h[x] / sum) < 1e-9, `cell ${x}`));
+    }
+  }
+});
+test("one use finds three treasures, so two uses never dig an empty tile on six or fewer", () => {
+  const query = q(6), e = S.enumerate(query, S.heat(query).total), h = S.heat(query).h;
+  for (let i = 0; i < 300; i++) assert.ok(S.simulate(e, h, [0, 1], Math.random) <= 16);
 });

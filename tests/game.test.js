@@ -52,11 +52,16 @@ test("what a kept detector is worth follows the goal and the supply", () => {
   assert.equal(v(4, 4, 1), 0, "nothing after the goal"); assert.ok(v(1, 4, 1) > 6, "stage 1 is the worst place to use it"); assert.ok(v(3, 12, 1) > 0);
   assert.ok(v(20, 24, 12) < 1, "late stages earn more than they can use"); assert.equal(G.carryValue({ ...st(1), id: 0 }, { closed: 6, det: D0 }, 24)(3), 0);
 });
-test("boards too rich to simulate follow the rule of thirds", () => {
+test("boards too rich to simulate: k uses start once 3k treasures are left", () => {
   const T = { id: 0, pick: 35, mask: "#".repeat(49), pieces: [[1, 2, 2], [1, 3, 2], [2, 2, 2]] }, r = (charges, toFind, used, s = T) => G.decideByRule(s, { det: { charges }, toFind }, used, free);
-  assert.equal(r(0, 6, 0).kind, "none"); assert.deepEqual(r(1, 6, 0), { kind: "wait", k: 4 }); assert.deepEqual(r(2, 6, 0), { kind: "wait", k: 2 }); assert.equal(r(3, 6, 0).kind, "now");
-  assert.deepEqual(r(2, 6, 1), { kind: "wait", k: 2 }); assert.equal(r(1, 2, 0).kind, "now"); assert.equal(r(5, 1, 3).kind, "keep");
+  assert.equal(r(0, 6, 0).kind, "none"); assert.deepEqual(r(1, 6, 0), { kind: "wait", k: 3 }); assert.equal(r(1, 3, 0).kind, "now"); assert.equal(r(2, 6, 0).kind, "now"); assert.deepEqual(r(2, 7, 0), { kind: "wait", k: 1 });
+  assert.deepEqual(r(2, 6, 2), { kind: "wait", k: 3 }); assert.equal(r(5, 1, 3).kind, "keep");
   assert.equal(G.decideByRule({ ...T, id: 11 }, { det: { charges: 1 }, toFind: 6 }, 0, j => 500 * j).kind, "keep");
+});
+test("each detector use knows how many marks one treasure can hold", () => {
+  const F = { t: "found", i: 24, a: 24, b: 25 }, use = (n, ...xs) => [{ t: "use", n }, ...xs.map(i => ({ t: "mark", i }))], g = ev => { const s = G.replay(st(1), ev, D0); assert.ok(s); return G.query(s).groups.map(u => [u.cells.length, u.min, u.max]); };
+  assert.deepEqual(g(use(3, 10, 16, 32)), [[3, 1, 1]]); assert.deepEqual(g(use(3, 10, 16)), [[2, 0, 1]], "still marking");
+  assert.deepEqual(g([F, ...use(3, 25, 10, 32)]), [[2, 1, 1]], "a buried treasure takes one mark"); assert.deepEqual(g([F, { t: "dig", i: 25 }, ...use(3, 10, 17, 32)]), [[3, 1, 2]], "two left share three");
 });
 test("correcting the detector changes nothing else", () => {
   const ev = [{ t: "found", i: 24, a: 24, b: 25 }, { t: "empty", i: 10 }], a = G.replay(st(1), ev, D0), b = G.replay(st(1), [...ev, { t: "det", charges: 3, earned: 0, progress: 10 }], D0);
@@ -84,7 +89,7 @@ test("a damaged log keeps its good beginning", () => {
 test("a changed board is told apart from the built-in one, and links cannot hold too many treasures", () => {
   const s = { id: 1, pick: 35, mask: "#".repeat(49), pieces: [[2, 2, 3]] };
   assert.equal(G.builtIn(G.unshare(G.share(s, [])).stage), false); assert.equal(G.builtIn(G.unshare(G.share(st(1), [])).stage), true);
-  assert.equal(G.PICKS.length, 24); assert.deepEqual(G.STAGES.map(q => q.pick), G.PICKS.slice(0, 5)); assert.ok(G.unshare(G.share({ ...s, id: 24 }, []))); assert.equal(G.unshare(G.share({ ...s, id: 25 }, [])), null);
+  assert.equal(G.PICKS.length, 24); assert.deepEqual(G.STAGES.map(q => q.pick), G.PICKS.slice(0, 6)); assert.ok(G.unshare(G.share({ ...s, id: 24 }, []))); assert.equal(G.unshare(G.share({ ...s, id: 25 }, [])), null);
   assert.equal(G.unshare(G.share({ ...s, pieces: [[3, 3, 9]] }, [])), null);
 });
 test("a certain tile gets the full colour despite rounding", () => {
