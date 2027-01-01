@@ -27,13 +27,14 @@ const Game = (() => {
   SETS[11].push([[1, 3, 3], [2, 3, 2]]);
   // The event has 24 stages. Costs come from the previous event, which matched stages 1 to 13.
   const PICKS = [15, 15, 15, 20, 20, 20, 25, 25, 25, 35, 35, 35, 70, 70, 70, 100, 100, 100, 150, 150, 150, 200, 200, 200], LAST = PICKS.length;
-  // Estimates. The first four come from the Pioneer Server video. The next five
+  // Estimates. The first four come from the Pioneer Server video. The next six
   // come from the ring in live screenshots: 45 + 340 + 225 is just past 600, the 10 left plus 200 fill
   // 107.5 degrees of 700, and after stage 8 the 60 left fill 26 of 800.
-  // After the first dig of stage 11, 570 fill 228 of 900, and after it 475 fill 158.5,
-  // so the 9th is 1080. Later ones are unknown, so the 9th repeats.
-  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800, 900, 1080];
-  const need = earned => DETECTOR_NEED[Math.min(earned, DETECTOR_NEED.length - 1)];
+  // After the first dig of stage 11, 570 fill 228 of 900. 440 and 385 fill 158.5 and
+  // 126 degrees after stages 11 and 12, so the 9th is 1000 and the 10th 1100. Later ones are
+  // unknown. They go on rising by 100, as every one since the 5th did.
+  const DETECTOR_NEED = [150, 240, 360, 360, 600, 700, 800, 900, 1000, 1100];
+  const need = earned => DETECTOR_NEED[earned] || DETECTOR_NEED.at(-1) + 100 * (earned - DETECTOR_NEED.length + 1);
 
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   const validStage = s => !!s && int(s.id, 0, LAST) && int(s.pick, 1, 999) && typeof s.mask === "string" && /^[.#]{49}$/.test(s.mask)
