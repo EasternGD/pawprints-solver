@@ -259,7 +259,7 @@ test("ui", { skip, concurrency: true }, async t => {
       await u.p.waitForFunction(() => /這關建議共用 2 次/.test(document.body.innerText), null, { timeout: 15000 }); await u.p.locator("summary").click(); assert.match(await u.text(), /用 1 次：找到第 \d 個後[\s\S]*用 2 次：/);
       if (process.env.SHOT) await u.p.locator("main").screenshot({ path: process.env.SHOT + "/many.png" });
       await u.seed({ stage: G.STAGES[2], events: [], det: { charges: 1, earned: 1, progress: 0 }, goal: 3, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "3"); assert.match(await u.text(), /4 把鑰匙，不用探測器共約 2,010 把/); await u.seed({ stage: G.STAGES[2], events: [], det: D0, goal: 20, lang: "zh-Hant" }); assert.equal(await u.p.inputValue("#goal"), "21", "an old goal moves to the nearest"); assert.match(await u.text(), /28 把鑰匙，不用探測器共約/);
-      await u.p.locator("#goal").selectOption("15"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "15"); assert.deepEqual(u.errors, []);
+      await u.p.locator("#goal").selectOption("15"); await u.p.reload(); await u.p.waitForSelector(".c.best"); assert.equal(await u.p.inputValue("#goal"), "15"); assert.deepEqual((await u.p.locator("#goal option").allInnerTexts()).slice(0, 5), ["目標: 3 關 / 4 把 / 1 箱", "目標: 6 關 / 8 把 / 2 箱", "目標: 9 關 / 12 把 / 3 箱", "目標: 12 關 / 16 把 / 4 箱", "目標: 15 關 / 20 把 / 5 箱"]); assert.deepEqual(u.errors, []);
     }),
     t.test("known treasure sets switch with one tap and keep a fitting record", async () => {
       const u = await open(phone), set = i => u.p.locator(`[data-set="${i}"]`);
