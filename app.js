@@ -53,27 +53,35 @@
   const boot = () => {
     const S = createSolver();
     let job = 0;
-    onmessage = ({ data: { id, q, uses, check } }) => {
+    onmessage = ({ data: { id, q, uses, check, known } }) => {
       if (check) { const h = S.heat(check); postMessage({ checked: h ? h.total > 0 ? "ok" : "badFit" : "badComplex" }); return; }
-      job = id;
+      job = id;                                                  // also stops the advice for the board before
+      if (!q) return;
       const h = S.heat(q);
       postMessage({ id, odds: h || { failed: true } });
-      if (!h) return;
+      if (!h || known) return;
       const a = S.advisor(q, h, uses);
-      if (!a) { postMessage({ id, advice: { rule: h.total > 1 } }); return; }
+      if (!a) { postMessage({ id, advice: { rule: h.total > 1 }, done: true }); return; }
       const t0 = performance.now();
       let told = false;                                          // a slow phone gets the general rule while it waits
       (function run() {
         if (job !== id) return;
         const done = a.step(60) || performance.now() - t0 > 6000, ready = a.opts.every(o => o.n >= 20);
         if (!ready && !told && performance.now() - t0 > 2000) { told = true; postMessage({ id, advice: { rule: true } }); }
-        if (ready) postMessage({ id, advice: { opts: a.opts.map(({ plan, save, mean }) => ({ plan, save, mean })) } });
+        if (ready) postMessage({ id, advice: { opts: a.opts.map(({ plan, save, mean }) => ({ plan, save, mean })) }, done });
         if (!done) setTimeout(run, 0);
       })();
     };
   };
   const worker = new Worker(URL.createObjectURL(new Blob([`"use strict";${createSolver};(${boot})()`], { type: "text/javascript" })));
   let job = 0;
+  /* Answers for boards already worked out, so undo and switching stages do not start over. */
+  const seen = new Map(), plans = createSolver().plans;
+  let asked = "";
+  function keep() {
+    seen.delete(asked); seen.set(asked, { odds, advice });
+    if (seen.size > 200) seen.delete(seen.keys().next().value);
+  }
   /* Can the treasures fit this empty board, and can the solver handle it? Slow for rich sets, so the worker does it. */
   const checks = [];                                             // callbacks, answered in order
   function check(s, done) { checks.push(done); worker.postMessage({ check: Game.query(Game.replay(s, [], D0)) }); }
@@ -81,6 +89,7 @@
     if (data.checked) { checks.shift()(data.checked); return; }
     if (data.id !== job) return;
     if (data.odds) { odds = data.odds; stale = "all"; } else { advice = data.advice; stale = stale || "advice"; }
+    if (odds && (data.done || advice && advice.ready)) keep();
     refresh();
   };
   /* Answers keep arriving while the player works. Never replace elements under a pressed
@@ -104,9 +113,13 @@
 
   function update() {
     g = Game.replay(stage, events, det); cancelDrag();
-    odds = advice = picked = null;
+    picked = null;
+    const q = Game.query(g), uses = Math.min(3, g.det.charges);
+    asked = JSON.stringify([q, uses]);
+    const hit = seen.get(asked), opts = hit ? null : Game.opening(OPENINGS.boards, plans, q, uses);
+    odds = hit ? hit.odds : null; advice = hit ? hit.advice : opts && { opts, ready: true };
     save(); render();
-    worker.postMessage({ id: ++job, q: Game.query(g), uses: g.det.charges });
+    worker.postMessage(hit ? { id: ++job } : { id: ++job, q, uses, known: !!opts });
   }
   /* A log that does not replay is never kept. */
   function push(e) {

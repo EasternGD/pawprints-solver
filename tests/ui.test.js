@@ -294,8 +294,19 @@ test("ui", { skip, concurrency: true }, async t => {
       const ctx = await browser.newContext({ locale: "zh-TW" }), p = await ctx.newPage(); p.setDefaultTimeout(8000);
       // Each simulated game takes 150 ms more here, so 20 of every plan never finish in time.
       await p.addInitScript(() => { const B = Blob; window.Blob = function (parts, o) { return new B(parts.map(s => s.replace("function simulate(e, rootHeat, plan, rng) {", "function simulate(e, rootHeat, plan, rng) { for (const t = performance.now(); performance.now() - t < 150;);")), o); }; });
-      await p.goto(URL0); await p.evaluate(v => localStorage.setItem("pawprints.v1", v), JSON.stringify({ stage: G.STAGES[7], events: [], det: { charges: 1, earned: 5, progress: 210 }, lang: "zh-Hant" })); await p.reload();
-      await p.waitForFunction(() => /先照一般規則/.test(document.body.innerText)); assert.match(await p.locator(".next").innerText(), /再找到 2 個寶藏後再用/); await ctx.close();
+      await p.goto(URL0); await p.evaluate(v => localStorage.setItem("pawprints.v1", v), JSON.stringify({ stage: G.STAGES[7], events: [{ t: "empty", i: G.STAGES[7].mask.indexOf("#"), free: true }], det: { charges: 1, earned: 5, progress: 210 }, lang: "zh-Hant" })); await p.reload();
+      await p.waitForFunction(() => /先照一般規則/.test(document.body.innerText)); assert.match(await p.locator(".next").innerText(), /再找到 2 個寶藏後再用/);
+      // The untouched board comes from openings.js, so the same slow device has the exact advice at once.
+      await p.locator('[data-a="undo"]').click(); const now = await p.locator(".next").innerText(); assert.match(now, /比不用約省/); assert.match(now, /預估還要/); assert.doesNotMatch(now, /一般規則|計算中/);
+      await p.waitForSelector(".c.best"); await ctx.close();
+    }),
+    t.test("a board seen before has its answer at once", async () => {
+      const u = await open(), next = () => u.p.locator(".next").innerText(), done = () => u.p.waitForFunction(() => /預估還要/.test(document.querySelector(".next").innerText) && document.querySelector(".c.best"));
+      await u.seed({ stage: G.STAGES[1], events: [{ t: "empty", i: 8 }], det: { charges: 1, earned: 1, progress: 0 }, lang: "zh-Hant" }); await done();
+      let was; do { was = await next(); await u.p.waitForTimeout(700); } while (was !== await next());
+      await u.cell(16).click(); await done();
+      const [card, best] = await u.p.evaluate(() => { document.querySelector('[data-a="undo"]').click(); return [document.querySelector(".next").innerText, document.querySelectorAll(".c.best").length]; });
+      assert.equal(card, was); assert.ok(best > 0); await u.p.waitForTimeout(300); assert.equal(await next(), was, "a late answer for the other board is dropped"); assert.deepEqual(u.errors, []);
     }),
     t.test("odds stay prompt on a full board with six marks", async () => {
       const m = [0, 6, 48, 42, 24, 3], use = { t: "use", n: 3 }, mk = i => ({ t: "mark", i }), u = await open();

@@ -155,6 +155,16 @@ const Game = (() => {
   const query = s => ({ cell: s.cell, rem: s.rem, marks: [...s.marks].filter(x => s.cell[x] === 0),
     groups: s.uses.map(u => ({ cells: u.cells.filter(x => s.cell[x] === 0), min: u.left <= 3 && u.cells.length === u.full && !u.wasted ? 1 : 0, max: Math.max(1, 4 - u.left) })) });
 
+  /* Names an untouched board in openings.js. The cost per dig does not matter there. */
+  const openingKey = q => q.cell.map(v => v ? "." : "#").join("") + " " + q.rem.map(p => p.join("x")).sort().join(" ");
+  /* A short fingerprint of the solver without its comments. openings.js carries the one it was made with. */
+  const rules = f => { let h = 5381; for (const c of String(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/\s+/g, "")) h = Math.imul(h, 33) ^ c.charCodeAt(0); return (h >>> 0).toString(36); };
+  /* The advisor's answer for an untouched built-in board with this many detectors, or null. */
+  function opening(table, plans, q, uses) {
+    const row = !q.marks.length && !q.cell.some(v => v && v !== 9) && Object.hasOwn(table, openingKey(q)) && table[openingKey(q)];
+    return row ? plans(q.rem.reduce((a, p) => a + p[2], 0), 3).map((plan, i) => ({ plan, save: row[0] - row[i], mean: row[i] })).filter(o => o.plan.length <= uses) : null;
+  }
+
   /* What a typical board of each stage costs in digs, empty ones counted twice, and the digs
      that 1, 2 and 3 well-timed detectors save there. Simulated. Stages 10 to 24 use the previous
      event's treasures on open boards, so they only show roughly what a later stage is worth. */
@@ -233,6 +243,6 @@ const Game = (() => {
       return replay(s, events, { charges: 0, earned: 0, progress: 0 }) ? { stage: tidy(s), events } : null;
     } catch { return null; }
   }
-  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
+  return { SHAPES, STAGES, SETS, PICKS, LAST, need, validStage, validDetector, rect, fits, replay, clearTile, opener, flipBomb, salvage, builtIn, sameBoard, tidy, query, openingKey, rules, opening, TYPICAL, carryValue, decide, decideByRule, tileCss, luminance, share, freeze, unshare };
 })();
 if (typeof module !== "undefined") module.exports = Game;

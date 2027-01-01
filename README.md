@@ -30,6 +30,7 @@ A solver for the Operation Pawprints treasure dig in Clash of Critters. It shows
 
 ```sh
 npm install
+node tools/openings.js   # 加關卡或改 solver.js 後執行，預先算好開局建議
 PW_CHROME=/path/to/chrome npm test   # 沒有設定 PW_CHROME 時會跳過介面測試
 ```
 
